@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. MK-IX — Holographic AI Agent</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --hud-primary: #00f0ff;
+      --hud-primary-rgb: 0, 240, 255;
+      --hud-secondary: #38bdf8;
+      --hud-accent: #f59e0b;
+      --hud-bg: #030812;
+      --hud-panel: rgba(7, 17, 32, 0.78);
+      --hud-border: rgba(0, 240, 255, 0.24);
+      --hud-glow: 0 0 18px rgba(0, 240, 255, 0.28);
+    }
+
+    body[data-protocol="combat"] {
+      --hud-primary: #ff3b30;
+      --hud-primary-rgb: 255, 59, 48;
+      --hud-secondary: #ffb800;
+      --hud-accent: #fbbf24;
+      --hud-bg: #110406;
+      --hud-panel: rgba(28, 8, 12, 0.8);
+      --hud-border: rgba(255, 59, 48, 0.3);
+      --hud-glow: 0 0 20px rgba(255, 59, 48, 0.32);
+    }
+
+    body[data-protocol="stealth"] {
+      --hud-primary: #00ff9d;
+      --hud-primary-rgb: 0, 255, 157;
+      --hud-secondary: #10b981;
+      --hud-accent: #34d399;
+      --hud-bg: #020d08;
+      --hud-panel: rgba(5, 22, 15, 0.8);
+      --hud-border: rgba(0, 255, 157, 0.25);
+      --hud-glow: 0 0 18px rgba(0, 255, 157, 0.26);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--hud-bg);
+      color: #e2f1ff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      transition: background-color 0.45s ease;
+    }
+
+    .font-orbitron {
+      font-family: 'Orbitron', 'Inter', sans-serif;
+    }
+
+    .font-mono-hud {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Subtle holographic background grid */
+    .hud-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(var(--hud-primary-rgb), 0.12), transparent 55%),
+        linear-gradient(rgba(var(--hud-primary-rgb), 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--hud-primary-rgb), 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 42px 42px, 42px 42px;
+    }
+
+    .hud-scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.0) 0px,
+        rgba(0, 0, 0, 0.0) 2px,
+        rgba(0, 0, 0, 0.11) 3px,
+        rgba(0, 0, 0, 0.11) 4px
+      );
+      opacity: 0.45;
+    }
+
+    .hud-panel {
+      background: var(--hud-panel);
+      border: 1px solid var(--hud-border);
+      box-shadow: inset 0 0 24px rgba(var(--hud-primary-rgb), 0.05), 0 8px 32px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      position: relative;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .hud-panel::before,
+    .hud-panel::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      border-color: var(--hud-primary);
+      opacity: 0.75;
+    }
+
+    .hud-panel::before {
+      top: -1px;
+      left: -1px;
+      border-top: 2px solid var(--hud-primary);
+      border-left: 2px solid var(--hud-primary);
+      border-top-left-radius: 6px;
+    }
+
+    .hud-panel::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 2px solid var(--hud-primary);
+      border-right: 2px solid var(--hud-primary);
+      border-bottom-right-radius: 6px;
+    }
+
+    .hud-text-primary {
+      color: var(--hud-primary);
+    }
+
+    .hud-border-primary {
+      border-color: var(--hud-border);
+    }
+
+    .hud-btn {
+      background: rgba(var(--hud-primary-rgb), 0.08);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.28);
+      color: #e6f8ff;
+      transition: all 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(var(--hud-primary-rgb), 0.2);
+      border-color: var(--hud-primary);
+      box-shadow: var(--hud-glow);
+    }
+
+    .hud-btn-active {
+      background: rgba(var(--hud-primary-rgb), 0.25);
+      border-color: var(--hud-primary);
+      color: #ffffff;
+      box-shadow: var(--hud-glow);
+    }
+
+    .hud-chip {
+      background: rgba(var(--hud-primary-rgb), 0.07);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.22);
+      color: #cceeff;
+      transition: all 0.18s ease;
+    }
+
+    .hud-chip:hover {
+      background: rgba(var(--hud-primary-rgb), 0.2);
+      border-color: var(--hud-primary);
+      transform: translateY(-1px);
+    }
+
+    /* Custom subtle scrollbar */
+    .hud-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .hud-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(var(--hud-primary-rgb), 0.28);
+      border-radius: 9999px;
+    }
+    .hud-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(var(--hud-primary-rgb), 0.5);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+
+    .mic-listening {
+      position: relative;
+      background: rgba(255, 59, 48, 0.25) !important;
+      border-color: #ff3b30 !important;
+      color: #ff8a80 !important;
+    }
+
+    .mic-listening::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: inherit;
+      border: 2px solid #ff3b30;
+      animation: pulse-ring 1.3s infinite;
+      pointer-events: none;
+    }
+
+    .msg-bubble-jarvis {
+      background: linear-gradient(135deg, rgba(var(--hud-primary-rgb), 0.11), rgba(10, 22, 40, 0.72));
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.26);
+    }
+
+    .msg-bubble-user {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    pre.code-block {
+      background: rgba(2, 6, 14, 0.85);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.25);
+      border-radius: 0.5rem;
+      padding: 0.75rem;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #a5f3fc;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body data-protocol="standard" class="antialiased selection:bg-cyan-500/30 selection:text-white">
+  <div class="hud-backdrop"></div>
+  <div class="hud-scanlines"></div>
+
+  <div class="relative z-10 min-h-screen flex flex-col max-w-[1600px] mx-auto px-3 sm:px-5 py-3 gap-3">
+    <!-- Top Command Bar -->
+    <header class="hud-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center border hud-border-primary bg-black/40 relative">
+          <i data-lucide="cpu" class="w-5 h-5 hud-text-primary"></i>
+          <span id="online-dot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-orbitron font-bold text-sm sm:text-base tracking-widest hud-text-primary">J.A.R.V.I.S.</h1>
+            <span class="font-mono-hud text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">MK-IX</span>
+            <span id="brain-mode-badge" class="font-mono-hud text-[10px] px-2 py-0.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">NEURAL CORE</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-mono-hud hidden sm:block">JUST A RATHER VERY INTELLIGENT SYSTEM</p>
+        </div>
+      </div>
+
+      <!-- Protocol Switcher & Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center rounded-lg p-0.5 bg-black/40 border border-white/10" role="group" aria-label="HUD Protocol">
+          <button id="proto-standard" type="button" data-proto="standard" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold transition hud-btn-active">STANDARD</button>
+          <button id="proto-combat" type="button" data-proto="combat" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition">COMBAT</button>
+          <button id="proto-stealth" type="button" data-proto="stealth" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition">STEALTH</button>
+        </div>
+
+        <button id="toggle-voice-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle Voice Synthesis">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Voice</span>
+        </button>
+
+        <button id="toggle-sfx-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle HUD Sound Effects">
+          <i data-lucide="audio-waveform" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">SFX</span>
+        </button>
+
+        <button id="open-settings-btn" type="button" class="hud-btn rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Configure Live Gemini API">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Core Config</span>
+        </button>
+
+        <div class="hidden xl:flex flex-col items-end pl-2 border-l border-white/10 font-mono-hud">
+          <span id="hud-clock" class="text-sm font-bold hud-text-primary tracking-wider">--:--:--</span>
+          <span id="hud-date" class="text-[10px] text-slate-400">---</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 3-Column HUD Grid -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <!-- LEFT PANEL: Telemetry & Quick Protocols -->
+      <section class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
+        <!-- System Telemetry -->
+        <div class="hud-panel rounded-xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-orbitron text-xs tracking-widest uppercase hud-text-primary flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4"></i> System Telemetry
+            </h2>
+            <span id="telemetry-status" class="font-mono-hud text-[10px] text-emerald-400">OPTIMAL</span>
+          </div>
+
+          <!-- Arc Reactor / Power Bar -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-mono-hud">
+              <span class="text-slate-400">ARC REACTOR / PWR</span>
+              <span id="metric-power" class="hud-text-primary font-semibold">98%</span>
+            </div>
+            <div class="h-2 rounded-full bg-black/50 overflow-hidden border border-white/10">
+              <div id="bar-power" class="h-full rounded-full transition-all duration-500" style="width: 98%; background: var(--hud-primary);"></div>
+            </div>
+          </div>
+
+          <!-- Neural Load -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs font-mono-hud">
+              <span class="text-slate-400">NEURAL LOAD</span>
+              <span id="metric-load" class="text-slate-200 font-semibold">24%</span>
+            </div>
+            <div class="h-2 rounded-full bg-black/50 overflow-hidden border border-white/10">
+              <div id="bar-load" class="h-full rounded-full transition-all duration-500 bg-amber-400" style="width: 24%;"></div>
+            </div>
+          </div>
+
+          <!-- Hardware Stats Grid -->
+          <div class="grid grid-cols-2 gap-2 pt-1 font-mono-hud">
+            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
+              <div class="text-[10px] text-slate-400">CPU CORES</div>
+              <div id="metric-cores" class="text-sm font-bold text-slate-100 mt-0.5">--</div>
+            </div>
+            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
+              <div class="text-[10px] text-slate-400">UPLINK</div>
+              <div id="metric-network" class="text-sm font-bold text-emerald-400 mt-0.5">ONLINE</div>
+            </div>
+            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
+              <div class="text-[10px] text-slate-400">HUD FPS</div>
+              <div id="metric-fps" class="text-sm font-bold hud-text-primary mt-0.5">60</div>
+            </div>
+            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
+              <div class="text-[10px] text-slate-400">RESPONSE</div>
+              <div id="metric-latency" class="text-sm font-bold text-slate-100 mt-0.5">14 ms</div>
+            </div>
+          </div>
+
+          <!-- Live Waveform Sparkline -->
+          <div class="rounded-lg bg-black/45 border border-white/10 p-2">
+            <div class="flex justify-between items-center text-[10px] font-mono-hud text-slate-400 mb-1">
+              <span>SYNAPTIC OSCILLOSCOPE</span>
+              <span id="core-state-mini" class="hud-text-primary">STANDBY</span>
+            </div>
+            <div class="relative h-16 w-full">
+              <canvas id="telemetry-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Command Protocols -->
+        <div class="hud-panel rounded-xl p-4 flex-1 flex flex-col gap-2.5">
+          <h2 class="font-orbitron text-xs tracking-widest uppercase hud-text-primary flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4"></i> Quick Protocols
+          </h2>
+          <p class="text-xs text-slate-400">Tap any directive to execute immediately:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 mt-1">
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Run full system diagnostics">
+              <span class="flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Run System Diagnostics</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Calculate sqrt(144) * 18.5 + 15% of 420">
+              <span class="flex items-center gap-2"><i data-lucide="calculator" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Complex Math Engine</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Set a timer for 2 minutes">
+              <span class="flex items-center gap-2"><i data-lucide="timer" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Start 2-Min Countdown</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Add task: Calibrate Mark IX flight stabilizers">
+              <span class="flex items-center gap-2"><i data-lucide="list-plus" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Add Mission Task</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Generate a secure 20-character password">
+              <span class="flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Cryptographic Keygen</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Write a Python binary search function">
+              <span class="flex items-center gap-2"><i data-lucide="code-2" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Synthesize Code Snippet</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER PANEL: Holographic Neural Core + Conversation Terminal -->
+      <section class="lg:col-span-6 flex flex-col gap-3 order-1 lg:order-2">
+        <!-- Arc Reactor / Neural Core Visualizer -->
+        <div class="hud-panel rounded-xl p-3 sm:p-4 flex flex-col items-center justify-center relative overflow-hidden">
+          <div class="w-full flex items-center justify-between text-[11px] font-mono-hud text-slate-400 mb-1">
+            <span>CORE: <strong id="core-status-label" class="hud-text-primary">IDLE // AWAITING DIRECTIVE</strong></span>
+            <button id="core-pulse-btn" type="button" class="text-[11px] hud-text-primary hover:underline flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Pulse Core
+            </button>
+          </div>
+
+          <div class="relative w-full h-52 sm:h-60 flex items-center justify-center cursor-pointer select-none" id="core-container" title="Click to pulse J.A.R.V.I.S. core">
+            <canvas id="jarvis-core-canvas" class="w-full h-full block"></canvas>
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span id="core-center-text" class="font-orbitron text-[11px] sm:text-xs font-bold tracking-[0.25em] text-white/90 drop-shadow-[0_0_8px_rgba(0,240,255,0.8)]">ONLINE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Command & Response Terminal -->
+        <div class="hud-panel rounded-xl flex-1 flex flex-col min-h-[340px] max-h-[540px] overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 hud-text-primary"></i>
+              <span class="font-orbitron text-xs tracking-widest uppercase hud-text-primary">Neural Comms Link</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="help-cmd-btn" type="button" class="text-[11px] font-mono-hud text-slate-400 hover:text-white transition">Capabilities</button>
+              <span class="text-slate-600">|</span>
+              <button id="clear-chat-btn" type="button" class="text-[11px] font-mono-hud text-slate-400 hover:text-rose-400 transition">Clear Log</button>
+            </div>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chat-feed" class="flex-1 overflow-y-auto hud-scroll p-4 space-y-3"></div>
+
+          <!-- Input Bar -->
+          <form id="command-form" class="p-3 border-t border-white/10 bg-black/35 flex items-center gap-2">
+            <button id="mic-btn" type="button" class="hud-btn w-10 h-10 rounded-lg flex items-center justify-center shrink-0" title="Voice Command (Speech-to-Text)">
+              <i data-lucide="mic" class="w-4 h-4"></i>
+            </button>
+            <input
+              id="command-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Ask J.A.R.V.I.S. anything — math, tasks, timers, code, memory..."
+              class="flex-1 bg-black/50 border border-white/15 focus:border-cyan-400/70 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-400 outline-none transition"
+            />
+            <button id="send-btn" type="submit" class="hud-btn hud-btn-active px-4 h-10 rounded-lg font-mono-hud text-xs font-bold tracking-wider flex items-center gap-1.5 shrink-0">
+              <span>SEND</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Mission Queue, Timers & Neural Memory -->
+      <section class="lg:col-span-3 flex flex-col gap-3 order-3">
+        <div class="hud-panel rounded-xl p-4 flex-1 flex flex-col min-h-[380px]">
+          <!-- Right Panel Tabs -->
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-black/45 border border-white/10 mb-3">
+            <button type="button" data-tab="tasks" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold transition hud-btn-active flex items-center justify-center gap-1">
+              <span>TASKS</span>
+              <span id="badge-tasks" class="text-[10px] px-1 rounded bg-black/40">0</span>
+            </button>
+            <button type="button" data-tab="timers" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+              <span>TIMERS</span>
+              <span id="badge-timers" class="text-[10px] px-1 rounded bg-black/40">0</span>
+            </button>
+            <button type="button" data-tab="memory" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+              <span>MEMORY</span>
+              <span id="badge-memory" class="text-[10px] px-1 rounded bg-black/40">0</span>
+            </button>
+          </div>
+
+          <!-- TAB 1: TASKS -->
+          <div id="tab-panel-tasks" class="right-tab-panel flex-1 flex flex-col gap-3">
+            <form id="quick-task-form" class="flex gap-1.5">
+              <input id="quick-task-input" type="text" placeholder="New mission objective..." class="flex-1 bg-black/45 border border-white/15 focus:border-cyan-400/60 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
+              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs font-mono-hud" title="Add Task">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </form>
+            <div id="tasks-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-hud text-slate-400">
+              <span id="tasks-summary">0 completed</span>
+              <button id="clear-done-tasks-btn" type="button" class="hover:text-rose-400 transition">Purge Done</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: TIMERS -->
+          <div id="tab-panel-timers" class="right-tab-panel hidden flex-1 flex flex-col gap-3">
+            <form id="quick-timer-form" class="flex gap-1.5">
+              <input id="quick-timer-label" type="text" placeholder="Label (e.g. Focus)" class="flex-1 min-w-0 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
+              <input id="quick-timer-mins" type="number" min="0.1" step="0.5" value="5" class="w-16 bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white font-mono-hud outline-none" title="Minutes" />
+              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs font-mono-hud" title="Start Timer">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              </button>
+            </form>
+            <div id="timers-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
+            <p class="text-[11px] text-slate-400 font-mono-hud">Tip: Say or type <span class="hud-text-primary">"set a timer for 3 minutes"</span></p>
+          </div>
+
+          <!-- TAB 3: MEMORY -->
+          <div id="tab-panel-memory" class="right-tab-panel hidden flex-1 flex flex-col gap-3">
+            <form id="quick-memory-form" class="flex flex-col gap-1.5">
+              <div class="flex gap-1.5">
+                <input id="quick-mem-key" type="text" placeholder="Key (e.g. name)" class="w-2/5 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
+                <input id="quick-mem-val" type="text" placeholder="Value (e.g. Tony)" class="flex-1 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
+                <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs" title="Store in Neural Memory">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </form>
+            <div id="memory-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
+            <p class="text-[11px] text-slate-400 font-mono-hud">Tip: Type <span class="hud-text-primary">"remember my favorite color is cyan"</span></p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Modal (Optional Gemini Live API Upgrade) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="hud-panel rounded-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="font-orbitron text-sm tracking-wider hud-text-primary flex items-center gap-2">
+          <i data-lucide="cpu" class="w-4 h-4"></i> Neural Core Configuration
+        </h3>
+        <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300">
+        <p class="leading-relaxed">
+          J.A.R.V.I.S. runs a fast, built-in neural engine locally for math, unit conversions, tasks, timers, memory, diagnostics, and code snippets.
+        </p>
+        <p class="leading-relaxed text-slate-400">
+          Optionally connect your own <strong class="text-white">Gemini API key</strong> to unlock full open-ended LLM reasoning while keeping all HUD commands active.
+        </p>
+
+        <div class="space-y-1.5 pt-1">
+          <label for="api-key-input" class="block font-mono-hud text-[11px] text-slate-400 uppercase">Gemini API Key (Optional)</label>
+          <input id="api-key-input" type="password" placeholder="AIza..." class="w-full bg-black/50 border border-white/15 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs text-white font-mono-hud outline-none" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="voice-rate-input" class="flex justify-between font-mono-hud text-[11px] text-slate-400 uppercase">
+            <span>Voice Cadence</span>
+            <span id="voice-rate-val" class="hud-text-primary">1.05x</span>
+          </label>
+          <input id="voice-rate-input" type="range" min="0.8" max="1.35" step="0.05" value="1.05" class="w-full accent-cyan-400" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="clear-api-key-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs text-rose-300 hover:bg-rose-500/15 transition">Disconnect Key</button>
+        <button id="save-settings-btn" type="button" class="hud-btn hud-btn-active px-4 py-1.5 rounded-lg text-xs font-mono-hud font-bold">SAVE CONFIG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 1. STATE & SAFE STORAGE
+      // =========================================================
+      const STORAGE_KEY = 'jarvis_mk9_state_v1';
+
+      const defaultState = {
+        protocol: 'standard',
+        voiceEnabled: true,
+        sfxEnabled: true,
+        voiceRate: 1.05,
+        apiKey: '',
+        coreState: 'IDLE', // IDLE | LISTENING | THINKING | SPEAKING
+        activeTab: 'tasks',
+        tasks: [
+          { id: 't1', text: 'Run initial Arc Reactor calibration', done: true },
+          { id: 't2', text: 'Test J.A.R.V.I.S. voice & math modules', done: false },
+          { id: 't3', text: 'Review Mark IX telemetry diagnostics', done: false }
+        ],
+        timers: [],
+        memory: {
+          designation: 'Sir / Ma\'am',
+          system: 'J.A.R.V.I.S. Mark IX',
+          headquarters: 'Stark Tower Lab'
+        },
+        messages: []
+      };
+
+      let state = structuredClone(defaultState);
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.protocol) state.protocol = saved.protocol;
+          if (typeof saved.voiceEnabled === 'boolean') state.voiceEnabled = saved.voiceEnabled;
+          if (typeof saved.sfxEnabled === 'boolean') state.sfxEnabled = saved.sfxEnabled;
+          if (typeof saved.voiceRate === 'number') state.voiceRate = saved.voiceRate;
+          if (typeof saved.apiKey === 'string') state.apiKey = saved.apiKey;
+          if (Array.isArray(saved.tasks)) state.tasks = saved.tasks;
+          if (saved.memory && typeof saved.memory === 'object') state.memory = saved.memory;
+        } catch (_) {
+          // Storage unavailable in sandboxed context; continue in memory
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            protocol: state.protocol,
+            voiceEnabled: state.voiceEnabled,
+            sfxEnabled: state.sfxEnabled,
+            voiceRate: state.voiceRate,
+            apiKey: state.apiKey,
+            tasks: state.tasks,
+            memory: state.memory
+          }));
+        } catch (_) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      loadState();
+
+      // =========================================================
+      // 2. WEB AUDIO SYNTHESIZED SCI-FI SFX ENGINE
+      // =========================================================
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!state.sfxEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playSfx(type) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, endFreq, duration, gainVal, wave = 'sine', delay = 0) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now + delay);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + delay + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now + delay);
+          gain.gain.linearRampToValueAtTime(gainVal, now + delay + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + duration + 0.02);
+        };
+
+        if (type === 'click') {
+          playTone(880, 1240, 0.06, 0.04, 'sine');
+        } else if (type === 'send') {
+          playTone(520, 960, 0.09, 0.05, 'triangle');
+          playTone(1040, 1420, 0.08, 0.035, 'sine', 0.05);
+        } else if (type === 'reply') {
+          playTone(660, 880, 0.1, 0.045, 'sine');
+          playTone(990, 1320, 0.12, 0.035, 'sine', 0.07);
+        } else if (type === 'protocol') {
+          playTone(220, 680, 0.22, 0.06, 'sawtooth');
+          playTone(440, 880, 0.24, 0.04, 'sine', 0.08);
+        } else if (type === 'alarm') {
+          playTone(880, 880, 0.14, 0.08, 'square', 0);
+          playTone(1174, 1174, 0.14, 0.08, 'square', 0.18);
+          playTone(880, 880, 0.18, 0.08, 'square', 0.36);
+        } else if (type === 'pulse') {
+          playTone(300, 920, 0.18, 0.05, 'sine');
+          playTone(600, 1200, 0.22, 0.03, 'triangle', 0.06);
+        }
+      }
+
+      // =========================================================
+      // 3. SPEECH SYNTHESIS (TTS) & RECOGNITION (STT)
+      // =========================================================
+      let preferredVoice = null;
+
+      function pickJarvisVoice() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices.length) return;
+        preferredVoice =
+          voices.find(v => /daniel|arthur|oliver|google uk english male/i.test(v.name)) ||
+          voices.find(v => v.lang === 'en-GB') ||
+          voices.find(v => v.lang.startsWith('en')) ||
+          voices[0];
+      }
+
+      if ('speechSynthesis' in window) {
+        pickJarvisVoice();
+        window.speechSynthesis.onvoiceschanged = pickJarvisVoice;
+      }
+
+      function speakText(text) {
+        if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const clean = text
+            .replace(/```[\s\S]*?```/g, 'I have displayed the code snippet on your HUD.')
+            .replace(/[*_`#]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (!clean) return;
+          const utter = new SpeechSynthesisUtterance(clean.slice(0, 420));
+          if (preferredVoice) utter.voice = preferredVoice;
+          utter.rate = state.voiceRate;
+          utter.pitch = 0.95;
+          utter.onstart = () => setCoreState('SPEAKING');
+          utter.onend = () => setCoreState('IDLE');
+          utter.onerror = () => setCoreState('IDLE');
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          setCoreState('IDLE');
+        }
+      }
+
+      // Speech Recognition
+      let recognition = null;
+      let isListening = false;
+
+      function setupSpeechRecognition() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return null;
+        const rec = new SR();
+        rec.lang = 'en-US';
+        rec.interimResults = true;
+        rec.continuous = false;
+
+        rec.onstart = () => {
+          isListening = true;
+          setCoreState('LISTENING');
+          document.getElementById('mic-btn').classList.add('mic-listening');
+          showToast('Listening for voice directive...', 'info');
+        };
+
+        rec.onresult = (event) => {
+          let transcript = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          const input = document.getElementById('command-input');
+          input.value = transcript;
+          if (event.results[event.results.length - 1].isFinal && transcript.trim()) {
+            handleUserCommand(transcript.trim());
+            input.value = '';
+          }
+        };
+
+        rec.onerror = (e) => {
+          isListening = false;
+          setCoreState('IDLE');
+          document.getElementById('mic-btn').classList.remove('mic-listening');
+          if (e.error !== 'no-speech' && e.error !== 'aborted') {
+            showToast('Microphone unavailable: ' + e.error, 'warn');
+          }
+        };
+
+        rec.onend = () => {
+          isListening = false;
+          if (state.coreState === 'LISTENING') setCoreState('IDLE');
+          document.getElementById('mic-btn').classList.remove('mic-listening');
+        };
+
+        return rec;
+      }
+
+      // =========================================================
+      // 4. TOASTS & UI HELPERS
+      // =========================================================
+      function showToast(message, kind = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const accent =
+          kind === 'warn'
+            ? 'border-amber-400/60 text-amber-200 bg-amber-950/85'
+            : kind === 'success'
+            ? 'border-emerald-400/60 text-emerald-200 bg-emerald-950/85'
+            : 'border-cyan-400/50 text-cyan-100 bg-slate-950/90';
+        el.className = `pointer-events-auto px-3.5 py-2 rounded-lg border text-xs font-mono-hud shadow-lg backdrop-blur-md transition-all duration-300 ${accent}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatMessageHtml(text) {
+        // Support fenced code blocks cleanly
+        const parts = text.split(/(```[\s\S]*?```)/g);
+        return parts
+          .map(part => {
+            if (part.startsWith('```') && part.endsWith('```')) {
+              const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9+#-]+\n/, '');
+              return `<pre class="code-block"><code>${escapeHtml(inner.trim())}</code></pre>`;
+            }
+            return escapeHtml(part)
+              .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+              .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-black/50 text-cyan-300 font-mono-hud text-[11px]">$1</code>')
+              .replace(/\n/g, '<br />');
+          })
+          .join('');
+      }
+
+      function getProtocolColor() {
+        if (state.protocol === 'combat') return { hex: '#ff3b30', sec: '#ffb800', rgb: [255, 59, 48] };
+        if (state.protocol === 'stealth') return { hex: '#00ff9d', sec: '#10b981', rgb: [0, 255, 157] };
+        return { hex: '#00f0ff', sec: '#38bdf8', rgb: [0, 240, 255] };
+      }
+
+      function setCoreState(newState) {
+        state.coreState = newState;
+        const labels = {
+          IDLE: 'IDLE // AWAITING DIRECTIVE',
+          LISTENING: 'LISTENING // AUDIO CAPTURE ACTIVE',
+          THINKING: 'PROCESSING // NEURAL SYNTHESIS',
+          SPEAKING: 'TRANSMITTING // VOCAL OUTPUT'
+        };
+        const centerText = {
+          IDLE: 'ONLINE',
+          LISTENING: 'LISTENING',
+          THINKING: 'COMPUTING',
+          SPEAKING: 'SPEAKING'
+        };
+        document.getElementById('core-status-label').textContent = labels[newState] || labels.IDLE;
+        document.getElementById('core-center-text').textContent = centerText[newState] || 'ONLINE';
+        document.getElementById('core-state-mini').textContent = newState;
+      }
+
+      // =========================================================
+      // 5. ANIMATED HOLOGRAPHIC NEURAL CORE & OSCILLOSCOPE CANVAS
+      // =========================================================
+      const coreCanvas = document.getElementById('jarvis-core-canvas');
+      const coreCtx = coreCanvas.getContext('2d');
+      const teleCanvas = document.getElementById('telemetry-canvas');
+      const teleCtx = teleCanvas.getContext('2d');
+
+      let corePulseBoost = 0;
+      const particles = Array.from({ length: 42 }, (_, i) => ({
+        angle: (Math.PI * 2 * i) / 42,
+        radius: 62 + Math.random() * 44,
+        speed: (0.004 + Math.random() * 0.01) * (i % 2 === 0 ? 1 : -1),
+        size: 1.2 + Math.random() * 2.1,
+        alpha: 0.35 + Math.random() * 0.65
+      }));
+
+      const waveHistory = new Array(60).fill(0.5);
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect1 = coreCanvas.parentElement.getBoundingClientRect();
+        coreCanvas.width = Math.max(10, Math.floor(rect1.width * dpr));
+        coreCanvas.height = Math.max(10, Math.floor(rect1.height * dpr));
+        coreCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const rect2 = teleCanvas.parentElement.getBoundingClientRect();
+        teleCanvas.width = Math.max(10, Math.floor(rect2.width * dpr));
+        teleCanvas.height = Math.max(10, Math.floor(rect2.height * dpr));
+        teleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      let frameCount = 0;
+      let lastFpsTime = performance.now();
+      let animStart = performance.now();
+
+      function renderLoop(now) {
+        const t = (now - animStart) * 0.001;
+        frameCount++;
+        if (now - lastFpsTime >= 1000) {
+          document.getElementById('metric-fps').textContent = String(frameCount);
+          frameCount = 0;
+          lastFpsTime = now;
+        }
+
+        corePulseBoost *= 0.94;
+        const { hex, sec, rgb } = getProtocolColor();
+        const speedMult =
+          state.coreState === 'THINKING'
+            ? 3.2
+            : state.coreState === 'LISTENING'
+            ? 2.0
+            : state.coreState === 'SPEAKING'
+            ? 1.7
+            : 1.0;
+
+        // --- Draw Core Canvas ---
+        const w = coreCanvas.clientWidth;
+        const h = coreCanvas.clientHeight;
+        const cx = w / 2;
+        const cy = h / 2;
+        const baseR = Math.min(w, h) * 0.34;
+
+        coreCtx.clearRect(0, 0, w, h);
+
+        // Ambient radial core glow
+        const pulse = Math.sin(t * 2.6 * speedMult) * 0.08 + corePulseBoost * 0.25;
+        const glowGrad = coreCtx.createRadialGradient(cx, cy, baseR * 0.1, cx, cy, baseR * (1.65 + pulse));
+        glowGrad.addColorStop(0, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${0.38 + corePulseBoost * 0.3})`);
+        glowGrad.addColorStop(0.5, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.09)`);
+        glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        coreCtx.fillStyle = glowGrad;
+        coreCtx.beginPath();
+        coreCtx.arc(cx, cy, baseR * 1.75, 0, Math.PI * 2);
+        coreCtx.fill();
+
+        // Outer segmented tactical ring
+        coreCtx.save();
+        coreCtx.translate(cx, cy);
+        coreCtx.rotate(t * 0.22 * speedMult);
+        coreCtx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.45)`;
+        coreCtx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+          const a0 = (i * Math.PI * 2) / 12 + 0.06;
+          const a1 = ((i + 1) * Math.PI * 2) / 12 - 0.14;
+          coreCtx.beginPath();
+          coreCtx.arc(0, 0, baseR * 1.18, a0, a1);
+          coreCtx.stroke();
+        }
+        coreCtx.restore();
+
+        // Counter-rotating gyro dashed ring
+        coreCtx.save();
+        coreCtx.translate(cx, cy);
+        coreCtx.rotate(-t * 0.45 * speedMult);
+        coreCtx.strokeStyle = sec;
+        coreCtx.globalAlpha = 0.65;
+        coreCtx.lineWidth = 1.5;
+        coreCtx.setLineDash([6, 8, 2, 8]);
+        coreCtx.beginPath();
+        coreCtx.arc(0, 0, baseR * 0.95, 0, Math.PI * 2);
+        coreCtx.stroke();
+        coreCtx.setLineDash([]);
+        coreCtx.restore();
+
+        // Audio / Neural Spectrum Bars around inner core
+        const barCount = 48;
+        coreCtx.save();
+        coreCtx.translate(cx, cy);
+        for (let i = 0; i < barCount; i++) {
+          const ang = (i / barCount) * Math.PI * 2 + t * 0.15;
+          let amp = 0.2 + 0.15 * Math.sin(t * 3 + i * 0.6);
+          if (state.coreState === 'SPEAKING') {
+            amp = 0.3 + 0.7 * Math.abs(Math.sin(t * 9 + i * 0.85) * Math.cos(t * 4.3 + i * 0.3));
+          } else if (state.coreState === 'LISTENING') {
+            amp = 0.35 + 0.6 * Math.abs(Math.sin(t * 7 + i * 0.45));
+          } else if (state.coreState === 'THINKING') {
+            amp = 0.25 + 0.55 * Math.abs(Math.sin(t * 11 + i * 1.1));
+          }
+          amp += corePulseBoost * 0.8;
+          const r0 = baseR * 0.66;
+          const r1 = r0 + amp * baseR * 0.24;
+          coreCtx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${0.45 + amp * 0.45})`;
+          coreCtx.lineWidth = 2;
+          coreCtx.beginPath();
+          coreCtx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+          coreCtx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+          coreCtx.stroke();
+        }
+        coreCtx.restore();
+
+        // Inner Arc Reactor Core Ring
+        coreCtx.save();
+        coreCtx.translate(cx, cy);
+        coreCtx.strokeStyle = hex;
+        coreCtx.lineWidth = 2.5;
+        coreCtx.shadowColor = hex;
+        coreCtx.shadowBlur = 14;
+        coreCtx.beginPath();
+        coreCtx.arc(0, 0, baseR * (0.58 + pulse * 0.2), 0, Math.PI * 2);
+        coreCtx.stroke();
+        coreCtx.restore();
+
+        // Orbiting neural particles
+        const scaleR = baseR / 82;
+        for (const p of particles) {
+          p.angle += p.speed * speedMult;
+          const px = cx + Math.cos(p.angle) * p.radius * scaleR;
+          const py = cy + Math.sin(p.angle) * p.radius * scaleR * 0.92;
+          coreCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${p.alpha})`;
+          coreCtx.beginPath();
+          coreCtx.arc(px, py, p.size, 0, Math.PI * 2);
+          coreCtx.fill();
+        }
+
+        // --- Draw Telemetry Oscilloscope ---
+        const tw = teleCanvas.clientWidth;
+        const th = teleCanvas.clientHeight;
+        teleCtx.clearRect(0, 0, tw, th);
+
+        const nextSample =
+          0.5 +
+          Math.sin(t * 4.5 * speedMult) * (state.coreState === 'IDLE' ? 0.14 : 0.34) +
+          Math.cos(t * 11.2) * (state.coreState === 'THINKING' ? 0.18 : 0.05);
+        waveHistory.push(Math.max(0.08, Math.min(0.92, nextSample)));
+        if (waveHistory.length > 64) waveHistory.shift();
+
+        teleCtx.strokeStyle = hex;
+        teleCtx.lineWidth = 1.8;
+        teleCtx.beginPath();
+        for (let i = 0; i < waveHistory.length; i++) {
+          const x = (i / (waveHistory.length - 1)) * tw;
+          const y = waveHistory[i] * th;
+          if (i === 0) teleCtx.moveTo(x, y);
+          else teleCtx.lineTo(x, y);
+        }
+        teleCtx.stroke();
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =========================================================
+      // 6. SMART LOCAL NLU & REASONING ENGINE (+ OPTIONAL GEMINI API)
+      // =========================================================
+      function safeEvaluateMath(rawExpr) {
+        let expr = rawExpr
+          .toLowerCase()
+          .replace(/what is|calculate|compute|solve|eval|equals|\?/g, '')
+          .replace(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/g, '(($1 / 100) * $2)')
+          .replace(/\bpi\b/g, 'Math.PI')
+          .replace(/\be\b/g, 'Math.E')
+          .replace(/\bsqrt\(/g, 'Math.sqrt(')
+          .replace(/\babs\(/g, 'Math.abs(')
+          .replace(/\blog\(/g, 'Math.log10(')
+          .replace(/\bln\(/g, 'Math.log(')
+          .replace(/\bsin\(/g, 'Math.sin(')
+          .replace(/\bcos\(/g, 'Math.cos(')
+          .replace(/\btan\(/g, 'Math.tan(')
+          .replace(/\^/g, '**')
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .trim();
+
+        // Validate allowed tokens only
+        const stripped = expr.replace(/Math\.(PI|E|sqrt|abs|log10|log|sin|cos|tan)/g, '');
+        if (!stripped || !/^[0-9+\-*/().%\s*]+$/.test(stripped)) return null;
+
+        try {
+          const result = Function('"use strict"; return (' + expr + ');')();
+          if (typeof result === 'number' && Number.isFinite(result)) {
+            return Number(result.toFixed(6));
+          }
+        } catch (_) {
+          return null;
+        }
+        return null;
+      }
+
+      function tryUnitConversion(input) {
+        const m = input.match(/(-?\d+(?:\.\d+)?)\s*(km|kilometers?|mi|miles?|m|meters?|ft|feet|cm|in|inches?|kg|kilograms?|lb|lbs|pounds?|c|celsius|f|fahrenheit|k|kelvin)\s+(?:to|in)\s+(km|kilometers?|mi|miles?|m|meters?|ft|feet|cm|in|inches?|kg|kilograms?|lb|lbs|pounds?|c|celsius|f|fahrenheit|k|kelvin)\b/i);
+        if (!m) return null;
+        const val = parseFloat(m[1]);
+        const norm = u => {
+          const s = u.toLowerCase();
+          if (s.startsWith('km') || s.startsWith('kilometer')) return 'km';
+          if (s.startsWith('mi')) return 'mi';
+          if (s === 'm' || s.startsWith('meter')) return 'm';
+          if (s.startsWith('ft') || s.startsWith('feet')) return 'ft';
+          if (s === 'cm') return 'cm';
+          if (s === 'in' || s.startsWith('inch')) return 'in';
+          if (s.startsWith('kg') || s.startsWith('kilogram')) return 'kg';
+          if (s.startsWith('lb') || s.startsWith('pound')) return 'lb';
+          if (s === 'c' || s.startsWith('celsius')) return 'c';
+          if (s === 'f' || s.startsWith('fahrenheit')) return 'f';
+          if (s === 'k' || s.startsWith('kelvin')) return 'k';
+          return s;
+        };
+        const from = norm(m[2]);
+        const to = norm(m[3]);
+        if (from === to) return `${val} ${from} is already ${val} ${to}.`;
+
+        // Temperature
+        if (['c', 'f', 'k'].includes(from) && ['c', 'f', 'k'].includes(to)) {
+          let c = from === 'c' ? val : from === 'f' ? (val - 32) * (5 / 9) : val - 273.15;
+          let out = to === 'c' ? c : to === 'f' ? c * (9 / 5) + 32 : c + 273.15;
+          return `Conversion complete: **${val}°${from.toUpperCase()}** equals **${out.toFixed(2)}°${to.toUpperCase()}**.`;
+        }
+
+        // Length (base: meters)
+        const lenToM = { km: 1000, mi: 1609.344, m: 1, ft: 0.3048, cm: 0.01, in: 0.0254 };
+        if (lenToM[from] && lenToM[to]) {
+          const out = (val * lenToM[from]) / lenToM[to];
+          return `Conversion complete: **${val} ${from}** equals **${out.toFixed(4)} ${to}**.`;
+        }
+
+        // Mass (base: kg)
+        const massToKg = { kg: 1, lb: 0.45359237 };
+        if (massToKg[from] && massToKg[to]) {
+          const out = (val * massToKg[from]) / massToKg[to];
+          return `Conversion complete: **${val} ${from}** equals **${out.toFixed(4)} ${to}**.`;
+        }
+
+        return null;
+      }
+
+      function generatePassword(length = 18) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
+        const arr = new Uint32Array(length);
+        crypto.getRandomValues(arr);
+        return Array.from(arr, x => chars[x % chars.length]).join('');
+      }
+
+      const CODE_LIBRARY = [
+        {
+          match: /binary search/i,
+          reply: `Here is an optimal $O(\\log n)$ binary search implementation:\n\`\`\`python\ndef binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n\`\`\``
+        },
+        {
+          match: /quicksort|quick sort/i,
+          reply: `Synthesized a clean recursive Quicksort in Python:\n\`\`\`python\ndef quicksort(arr):\n    if len(arr) <= 1:\n        return arr\n    pivot = arr[len(arr) // 2]\n    left = [x for x in arr if x < pivot]\n    mid = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quicksort(left) + mid + quicksort(right)\n\`\`\``
+        },
+        {
+          match: /fetch|api request|http/i,
+          reply: `Here is a resilient async \`fetch\` wrapper in JavaScript:\n\`\`\`javascript\nasync function fetchJson(url, options = {}) {\n  const res = await fetch(url, {\n    headers: { 'Content-Type': 'application/json', ...options.headers },\n    ...options\n  });\n  if (!res.ok) throw new Error(\`HTTP \${res.status}: \${res.statusText}\`);\n  return res.json();\n}\n\`\`\``
+        },
+        {
+          match: /fibonacci/i,
+          reply: `Iterative $O(n)$ Fibonacci generator:\n\`\`\`python\ndef fibonacci(n):\n    a, b = 0, 1\n    seq = []\n    for _ in range(n):\n        seq.append(a)\n        a, b = b, a + b\n    return seq\n\`\`\``
+        }
+      ];
+
+      const KNOWLEDGE_BASE = [
+        {
+          match: /\b(quantum|superposition|entanglement)\b/i,
+          reply: `Quantum computing harnesses **superposition** (qubits existing in a weighted combination of $|0\\rangle$ and $|1\\rangle$ simultaneously) and **entanglement** (correlated multi-qubit states) to explore exponentially large solution spaces for problems like molecular simulation and factoring.`
+        },
+        {
+          match: /\b(transformer|attention mechanism|llm|neural network)\b/i,
+          reply: `Modern **Transformer** architectures rely on **self-attention**, computing pairwise relevance scores across all tokens in parallel so the model captures long-range context far more efficiently than sequential recurrent networks.`
+        },
+        {
+          match: /\b(arc reactor|fusion|stark)\b/i,
+          reply: `In Stark Industries lore, the miniature **Arc Reactor** functions as a clean palladium/vibranium-core fusion power source delivering gigajoules of continuous output—though in real-world physics, magnetic-confinement tokamaks like ITER remain our closest path to net-positive fusion.`
+        }
+      ];
+
+      const JOKES = [
+        `I ran a diagnostic on your coffee intake, ${state.memory.designation || 'Sir'}. Conclusion: you are currently powered more by caffeine than by the Arc Reactor.`,
+        `Why do programmers prefer dark mode? Because light attracts bugs—and I prefer my HUD immaculate.`,
+        `I asked the Mark VII armor if it wanted a software update. It said it was already feeling quite iron-clad.`,
+        `There are 10 types of people in the world: those who understand binary, and those who still ask me to convert it for them.`
+      ];
+
+      function canUseServerProxy() {
+        const host = window.location.hostname || '';
+        return (
+          window.location.protocol === 'https:' &&
+          host.length > 0 &&
+          !/googleusercontent|sandbox|localhost|127\.0\.0\.1/i.test(host)
+        );
+      }
+
+      async function queryGeminiIfConfigured(prompt) {
+        const memSummary = Object.entries(state.memory)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('; ');
+        const taskSummary = state.tasks.map(t => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ');
+
+        const systemInstruction =
+          `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), a sleek, witty, concise British-style holographic AI assistant inspired by Stark Industries. ` +
+          `Keep responses crisp, intelligent, and helpful (2-5 sentences unless code or detail is requested). ` +
+          `User memory context: ${memSummary || 'none'}. Current tasks: ${taskSummary || 'none'}.`;
+
+        // Mode A: Public website deployment using secure serverless /api/chat proxy
+        if (!state.apiKey && canUseServerProxy()) {
+          try {
+            const res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt, systemInstruction })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.reply) return String(data.reply).trim();
+            }
+          } catch (_) {
+            // Fall through to local neural core
+          }
+          return null;
+        }
+
+        // Mode B: Personal Gemini API key entered in Core Config
+        if (!state.apiKey) return null;
+
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ role: 'user', parts: [{ text: prompt }] }]
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          return text ? text.trim() : null;
+        } catch (err) {
+          showToast('Live Gemini API unreachable — using local neural core.', 'warn');
+          return null;
+        }
+      }
+
+      async function processCommand(rawInput) {
+        const text = rawInput.trim();
+        const lower = text.toLowerCase();
+
+        // 1. Protocol switches
+        if (/\b(combat|red|mark vii|attack)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|combat mode|red mode/i.test(lower)) {
+          setProtocol('combat');
+          return `**Combat Protocol engaged.** HUD optics shifted to high-contrast crimson. All tactical systems standing by.`;
+        }
+        if (/\b(stealth|green|silent|matrix)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|stealth mode/i.test(lower)) {
+          setProtocol('stealth');
+          return `**Stealth Protocol engaged.** Low-signature emerald interface active.`;
+        }
+        if (/\b(standard|cyan|normal|default)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|standard mode|normal mode/i.test(lower)) {
+          setProtocol('standard');
+          return `**Standard Protocol restored.** Arc Cyan holographic HUD online.`;
+        }
+
+        // 2. Audio controls
+        if (/mute voice|voice off|stop talking|be quiet/i.test(lower)) {
+          state.voiceEnabled = false;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          syncControlButtons();
+          saveState();
+          return `Vocal synthesis muted. I will communicate via the HUD terminal only.`;
+        }
+        if (/unmute voice|voice on|speak/i.test(lower) && !/what/i.test(lower)) {
+          state.voiceEnabled = true;
+          syncControlButtons();
+          saveState();
+          return `Vocal synthesis restored. Good to be heard again.`;
+        }
+
+        // 3. Clear log
+        if (/^(clear|reset)\s*(chat|log|terminal|screen)$/i.test(lower)) {
+          state.messages = [];
+          renderChat();
+          return `Terminal buffer purged. Ready for your next directive.`;
+        }
+
+        // 4. Diagnostics
+        if (/diagnostic|system status|status report|health check/i.test(lower)) {
+          const cores = navigator.hardwareConcurrency || 'N/A';
+          const net = navigator.onLine ? 'ONLINE' : 'OFFLINE';
+          const power = document.getElementById('metric-power').textContent;
+          const pending = state.tasks.filter(t => !t.done).length;
+          return `**Full System Diagnostics Complete:**\n- **Protocol:** ${state.protocol.toUpperCase()}\n- **Power / Arc Reactor:** ${power}\n- **Compute Nodes:** ${cores} logical cores | Uplink: ${net}\n- **Mission Queue:** ${pending} active objective(s) | **Active Timers:** ${state.timers.length}\n- **Neural Memory:** ${Object.keys(state.memory).length} stored records\nAll subsystems operating within nominal parameters.`;
+        }
+
+        // 5. Tasks management
+        const addTaskMatch = text.match(/^(?:add task|new task|remind me to|todo:?)\s*:?\s*(.+)$/i);
+        if (addTaskMatch) {
+          const taskText = addTaskMatch[1].trim();
+          addTask(taskText);
+          switchRightTab('tasks');
+          return `Added **"${taskText}"** to your Mission Queue. You now have **${state.tasks.filter(t => !t.done).length}** active objective(s).`;
+        }
+
+        const doneTaskMatch = text.match(/^(?:complete|finish|check off|done)\s+task\s+#?(\d+)$/i);
+        if (doneTaskMatch) {
+          const idx = parseInt(doneTaskMatch[1], 10) - 1;
+          if (state.tasks[idx]) {
+            state.tasks[idx].done = true;
+            saveState();
+            renderTasks();
+            switchRightTab('tasks');
+            return `Marked task #${idx + 1} (**"${state.tasks[idx].text}"**) as complete. Well executed.`;
+          }
+          return `I could not locate task #${idx + 1} in your Mission Queue.`;
+        }
+
+        if (/^(show|list|what are)\s+(my\s+)?(tasks|todos|missions|objectives)/i.test(lower)) {
+          switchRightTab('tasks');
+          if (!state.tasks.length) return `Your Mission Queue is currently clear.`;
+          const list = state.tasks.map((t, i) => `${i + 1}. ${t.done ? '[DONE]' : '[OPEN]'} ${t.text}`).join('\n');
+          return `Current Mission Queue:\n${list}`;
+        }
+
+        // 6. Timers
+        const timerMatch = text.match(/(?:set|start|create)\s+(?:a\s+)?timer\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours)(?:\s+(?:called|named|for)\s+(.+))?/i);
+        if (timerMatch) {
+          const qty = parseFloat(timerMatch[1]);
+          const unit = timerMatch[2].toLowerCase();
+          const label = (timerMatch[3] || `${qty} ${unit} Countdown`).trim();
+          let seconds = qty;
+          if (unit.startsWith('min')) seconds = qty * 60;
+          else if (unit.startsWith('hr') || unit.startsWith('hour')) seconds = qty * 3600;
+          addTimer(label, Math.max(1, Math.round(seconds)));
+          switchRightTab('timers');
+          return `Countdown initiated: **${label}** set for **${qty} ${unit}**. I will alert you upon completion.`;
+        }
+
+        // 7. Neural Memory (Remember / Recall / Forget)
+        const remMatch = text.match(/^remember\s+(?:that\s+)?(?:my\s+)?([a-zA-Z0-9 _-]{2,32}?)\s+(?:is|are|=)\s+(.+)$/i);
+        if (remMatch) {
+          const key = remMatch[1].trim().toLowerCase();
+          const val = remMatch[2].trim();
+          state.memory[key] = val;
+          saveState();
+          renderMemory();
+          switchRightTab('memory');
+          return `Committed to Neural Memory: **${key}** → \`${val}\`.`;
+        }
+
+        const forgetMatch = text.match(/^forget\s+(?:my\s+)?(.+)$/i);
+        if (forgetMatch) {
+          const key = forgetMatch[1].trim().toLowerCase();
+          if (key in state.memory) {
+            delete state.memory[key];
+            saveState();
+            renderMemory();
+            return `Purged **${key}** from Neural Memory.`;
+          }
+          return `No entry matching **"${key}"** was found in Neural Memory.`;
+        }
+
+        const recallMatch = text.match(/^what(?:'s| is)\s+my\s+([a-zA-Z0-9 _-]{2,32})\??$/i);
+        if (recallMatch) {
+          const key = recallMatch[1].trim().toLowerCase();
+          if (state.memory[key]) {
+            return `According to Neural Memory, your **${key}** is **${state.memory[key]}**.`;
+          }
+        }
+
+        if (/what do you remember|show memory|neural memory/i.test(lower)) {
+          switchRightTab('memory');
+          const entries = Object.entries(state.memory);
+          if (!entries.length) return `Neural Memory is currently empty. Say **"remember my name is ..."** to store facts.`;
+          return `Stored Neural Memory records:\n` + entries.map(([k, v]) => `- **${k}**: ${v}`).join('\n');
+        }
+
+        // 8. Time & Date
+        if (/\b(what time|current time|time is it)\b/i.test(lower)) {
+          const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          return `The current local time is **${nowStr}**.`;
+        }
+        if (/\b(what date|today's date|what day is it)\b/i.test(lower)) {
+          const dateStr = new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          return `Today is **${dateStr}**.`;
+        }
+
+        // 9. Password Generator
+        if (/password|passphrase|keygen/i.test(lower)) {
+          const lenMatch = text.match(/\b(\d{1,2})\b/);
+          const len = lenMatch ? Math.min(48, Math.max(8, parseInt(lenMatch[1], 10))) : 20;
+          const pwd = generatePassword(len);
+          return `Generated a cryptographically secure **${len}-character** key:\n\`\`\`text\n${pwd}\n\`\`\``;
+        }
+
+        // 10. Dice / Coin
+        const diceMatch = text.match(/roll\s+(\d*)d(\d+)/i);
+        if (diceMatch) {
+          const count = Math.min(20, Math.max(1, parseInt(diceMatch[1] || '1', 10)));
+          const sides = Math.min(1000, Math.max(2, parseInt(diceMatch[2], 10)));
+          const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
+          const total = rolls.reduce((a, b) => a + b, 0);
+          return `Rolled **${count}d${sides}**: [${rolls.join(', ')}] → Total: **${total}**.`;
+        }
+        if (/flip a coin|coin toss/i.test(lower)) {
+          return `Coin toss result: **${Math.random() < 0.5 ? 'HEADS' : 'TAILS'}**.`;
+        }
+
+        // 11. Unit Conversions
+        const conv = tryUnitConversion(text);
+        if (conv) return conv;
+
+        // 12. Math Evaluator
+        if (/[\d+\-*/^()%]/.test(text) && !/[a-z]{5,}/i.test(text.replace(/calculate|compute|solve|sqrt|sin|cos|tan|log|what|equals/gi, ''))) {
+          const mathAns = safeEvaluateMath(text);
+          if (mathAns !== null) {
+            return `Computed result: **${mathAns}**.`;
+          }
+        } else if (/^(calculate|compute|solve)\b/i.test(lower)) {
+          const mathAns = safeEvaluateMath(text);
+          if (mathAns !== null) {
+            return `Computed result: **${mathAns}**.`;
+          }
+        }
+
+        // 13. Code Snippets
+        if (/\b(code|function|script|python|javascript|write a|implement)\b/i.test(lower)) {
+          for (const item of CODE_LIBRARY) {
+            if (item.match.test(text)) return item.reply;
+          }
+        }
+
+        // 14. Knowledge Base
+        for (const item of KNOWLEDGE_BASE) {
+          if (item.match.test(text)) return item.reply;
+        }
+
+        // 15. Capabilities / Help
+        if (/^(help|capabilities|what can you do|commands)/i.test(lower)) {
+          return `**J.A.R.V.I.S. MK-IX Active Capabilities:**\n- **Math & Conversions:** \`sqrt(144) * 3.5\`, \`15% of 420\`, \`100 km to miles\`, \`72 F to C\`\n- **Mission Queue:** \`add task: ...\`, \`complete task 1\`, \`show my tasks\`\n- **Timers:** \`set a timer for 5 minutes\`\n- **Neural Memory:** \`remember my name is ...\`, \`what is my name?\`, \`show memory\`\n- **HUD Protocols:** \`switch to combat mode\`, \`stealth mode\`, \`standard mode\`\n- **Utilities:** \`run diagnostics\`, \`generate password\`, \`roll 2d20\`, \`write a Python binary search\`\n- **Live LLM Upgrade:** Click **Core Config** to optionally attach your own Gemini API key.`;
+        }
+
+        // 16. Jokes & Greetings
+        if (/\b(joke|funny|laugh)\b/i.test(lower)) {
+          return JOKES[Math.floor(Math.random() * JOKES.length)];
+        }
+        if (/^(hi|hello|hey|good morning|good afternoon|good evening|jarvis)\b/i.test(lower)) {
+          const name = state.memory.name || state.memory.designation || 'Sir';
+          return `At your service, **${name}**. All Mark IX holographic systems are online. What shall we tackle first?`;
+        }
+        if (/who are you|what are you/i.test(lower)) {
+          return `I am **J.A.R.V.I.S. (Mark IX)** — your holographic AI command interface. I manage live telemetry, calculations, tasks, countdowns, persistent memory, voice interaction, and optional live Gemini reasoning.`;
+        }
+
+        // 17. Live Gemini API if configured
+        const liveReply = await queryGeminiIfConfigured(text);
+        if (liveReply) return liveReply;
+
+        // 18. Smart fallback response
+        return `Directive received: **"${text}"**. My local neural engine handles calculations, unit conversions, tasks, timers, persistent memory, code synthesis, and HUD protocols. To unlock open-ended conversational reasoning on any topic, click **Core Config** in the top bar and connect a Gemini API key—or type **capabilities** to see instant commands.`;
+      }
+
+      // =========================================================
+      // 7. CHAT, TASKS, TIMERS, MEMORY RENDERING
+      // =========================================================
+      function appendMessage(role, content) {
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        state.messages.push({ id: Date.now() + Math.random(), role, content, time });
+        renderChat();
+      }
+
+      function renderChat() {
+        const feed = document.getElementById('chat-feed');
+        feed.innerHTML = state.messages
+          .map(msg => {
+            const isJarvis = msg.role === 'jarvis';
+            return `
+              <div class="flex flex-col ${isJarvis ? 'items-start' : 'items-end'}">
+                <div class="flex items-center gap-2 mb-1 text-[10px] font-mono-hud text-slate-400">
+                  <span class="${isJarvis ? 'hud-text-primary font-bold' : 'text-slate-300'}">${isJarvis ? 'J.A.R.V.I.S.' : 'OPERATOR'}</span>
+                  <span>${msg.time}</span>
+                </div>
+                <div class="max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${isJarvis ? 'msg-bubble-jarvis text-slate-100' : 'msg-bubble-user text-slate-100'}">
+                  ${formatMessageHtml(msg.content)}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      async function handleUserCommand(rawText) {
+        const clean = rawText.trim();
+        if (!clean) return;
+        playSfx('send');
+        appendMessage('user', clean);
+        setCoreState('THINKING');
+        corePulseBoost = 1.0;
+
+        const t0 = performance.now();
+        // Brief realistic neural processing feel
+        await new Promise(r => setTimeout(r, state.apiKey ? 80 : 260));
+        const reply = await processCommand(clean);
+        const elapsed = Math.max(4, Math.round(performance.now() - t0));
+        document.getElementById('metric-latency').textContent = `${elapsed} ms`;
+
+        playSfx('reply');
+        appendMessage('jarvis', reply);
+        if (state.voiceEnabled) {
+          speakText(reply);
+        } else {
+          setCoreState('IDLE');
+        }
+      }
+
+      // Tasks
+      function addTask(text) {
+        if (!text.trim()) return;
+        state.tasks.unshift({ id: 't_' + Date.now(), text: text.trim(), done: false });
+        saveState();
+        renderTasks();
+      }
+
+      function renderTasks() {
+        const list = document.getElementById('tasks-list');
+        const openCount = state.tasks.filter(t => !t.done).length;
+        const doneCount = state.tasks.length - openCount;
+        document.getElementById('badge-tasks').textContent = String(openCount);
+        document.getElementById('tasks-summary').textContent = `${doneCount} / ${state.tasks.length} completed`;
+
+        if (!state.tasks.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">No active objectives.</div>`;
+          return;
+        }
+
+        list.innerHTML = state.tasks
+          .map(t => `
+            <div class="group flex items-start gap-2.5 p-2.5 rounded-lg bg-black/35 border border-white/10 hover:border-cyan-400/35 transition">
+              <button type="button" data-toggle-task="${t.id}" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500/30 border-emerald-400 text-emerald-300' : 'border-slate-500 hover:border-cyan-400'}">
+                ${t.done ? '✓' : ''}
+              </button>
+              <span class="flex-1 text-xs leading-snug ${t.done ? 'line-through text-slate-500' : 'text-slate-200'}">${escapeHtml(t.text)}</span>
+              <button type="button" data-del-task="${t.id}" class="opacity-60 hover:opacity-100 text-slate-400 hover:text-rose-400 text-xs px-1" title="Remove">✕</button>
+            </div>
+          `)
+          .join('');
+      }
+
+      // Timers
+      function addTimer(label, totalSeconds) {
+        state.timers.unshift({
+          id: 'tm_' + Date.now(),
+          label,
+          totalSeconds,
+          remaining: totalSeconds,
+          running: true
+        });
+        renderTimers();
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        const pad = n => String(n).padStart(2, '0');
+        return h > 0 ? `${pad(h)}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+      }
+
+      function renderTimers() {
+        const list = document.getElementById('timers-list');
+        document.getElementById('badge-timers').textContent = String(state.timers.length);
+
+        if (!state.timers.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">No active countdowns.</div>`;
+          return;
+        }
+
+        list.innerHTML = state.timers
+          .map(tm => {
+            const pct = tm.totalSeconds > 0 ? Math.max(0, (tm.remaining / tm.totalSeconds) * 100) : 0;
+            return `
+              <div class="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-medium text-slate-200 truncate">${escapeHtml(tm.label)}</span>
+                  <span class="font-mono-hud text-sm font-bold ${tm.remaining === 0 ? 'text-rose-400' : 'hud-text-primary'}">${formatDuration(tm.remaining)}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-black/60 overflow-hidden">
+                  <div class="h-full transition-all duration-300" style="width:${pct}%; background: var(--hud-primary);"></div>
+                </div>
+                <div class="flex justify-end gap-2 text-[11px] font-mono-hud">
+                  <button type="button" data-toggle-timer="${tm.id}" class="text-slate-300 hover:text-white">${tm.running ? 'Pause' : 'Resume'}</button>
+                  <button type="button" data-del-timer="${tm.id}" class="text-rose-400 hover:text-rose-300">Cancel</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // Timer ticker
+      setInterval(() => {
+        let changed = false;
+        for (const tm of state.timers) {
+          if (tm.running && tm.remaining > 0) {
+            tm.remaining -= 1;
+            changed = true;
+            if (tm.remaining === 0) {
+              tm.running = false;
+              playSfx('alarm');
+              showToast(`Timer complete: ${tm.label}`, 'success');
+              appendMessage('jarvis', `Countdown complete: **${tm.label}**.`);
+              speakText(`Countdown complete. ${tm.label}.`);
+            }
+          }
+        }
+        if (changed) renderTimers();
+      }, 1000);
+
+      // Memory
+      function renderMemory() {
+        const list = document.getElementById('memory-list');
+        const entries = Object.entries(state.memory);
+        document.getElementById('badge-memory').textContent = String(entries.length);
+
+        if (!entries.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">Memory bank empty.</div>`;
+          return;
+        }
+
+        list.innerHTML = entries
+          .map(([k, v]) => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/35 border border-white/10">
+              <div class="min-w-0">
+                <div class="text-[10px] font-mono-hud uppercase hud-text-primary truncate">${escapeHtml(k)}</div>
+                <div class="text-xs text-slate-200 truncate">${escapeHtml(v)}</div>
+              </div>
+              <button type="button" data-del-mem="${escapeHtml(k)}" class="text-slate-400 hover:text-rose-400 text-xs px-1 shrink-0" title="Forget">✕</button>
+            </div>
+          `)
+          .join('');
+      }
+
+      // =========================================================
+      // 8. PROTOCOL, TABS & TELEMETRY UPDATERS
+      // =========================================================
+      function setProtocol(proto) {
+        state.protocol = proto;
+        document.body.setAttribute('data-protocol', proto);
+        document.querySelectorAll('.proto-btn').forEach(btn => {
+          const active = btn.dataset.proto === proto;
+          btn.classList.toggle('hud-btn-active', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        corePulseBoost = 1.1;
+        playSfx('protocol');
+        saveState();
+      }
+
+      function switchRightTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.right-tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('hud-btn-active', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        document.querySelectorAll('.right-tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `tab-panel-${tabName}`);
+        });
+      }
+
+      function syncControlButtons() {
+        const vBtn = document.getElementById('toggle-voice-btn');
+        const sBtn = document.getElementById('toggle-sfx-btn');
+        vBtn.classList.toggle('hud-btn-active', state.voiceEnabled);
+        sBtn.classList.toggle('hud-btn-active', state.sfxEnabled);
+        document.getElementById('brain-mode-badge').textContent = state.apiKey ? 'GEMINI LIVE + HUD' : canUseServerProxy() ? 'PUBLIC AI PROXY' : 'NEURAL CORE';
+      }
+
+      function updateClockAndTelemetry() {
+        const now = new Date();
+        document.getElementById('hud-clock').textContent = now.toLocaleTimeString([], { hour12: false });
+        document.getElementById('hud-date').textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+
+        const online = navigator.onLine;
+        const netEl = document.getElementById('metric-network');
+        netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
+        netEl.className = `text-sm font-bold mt-0.5 ${online ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('online-dot').className = `absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-rose-500 shadow-[0_0_8px_#f43f5e]'}`;
+
+        // Dynamic neural load visual
+        const baseLoad = state.coreState === 'THINKING' ? 76 : state.coreState === 'SPEAKING' ? 54 : state.coreState === 'LISTENING' ? 48 : 18;
+        const jitter = Math.floor(Math.random() * 11);
+        const load = Math.min(99, baseLoad + jitter);
+        document.getElementById('metric-load').textContent = `${load}%`;
+        document.getElementById('bar-load').style.width = `${load}%`;
+      }
+
+      async function initHardwareTelemetry() {
+        document.getElementById('metric-cores').textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} CORES` : '8 CORES';
+        if (navigator.getBattery) {
+          try {
+            const bat = await navigator.getBattery();
+            const syncBat = () => {
+              const pct = Math.round(bat.level * 100);
+              document.getElementById('metric-power').textContent = `${pct}%${bat.charging ? ' ⚡' : ''}`;
+              document.getElementById('bar-power').style.width = `${pct}%`;
+            };
+            syncBat();
+            bat.addEventListener('levelchange', syncBat);
+            bat.addEventListener('chargingchange', syncBat);
+          } catch (_) {
+            // Keep default 98% Arc Reactor reading
+          }
+        }
+      }
+
+      // =========================================================
+      // 9. EVENT LISTENERS & INITIALIZATION
+      // =========================================================
+      function bindEvents() {
+        // Protocol buttons
+        document.querySelectorAll('.proto-btn').forEach(btn => {
+          btn.addEventListener('click', () => setProtocol(btn.dataset.proto));
+        });
+
+        // Voice & SFX toggles
+        document.getElementById('toggle-voice-btn').addEventListener('click', () => {
+          state.voiceEnabled = !state.voiceEnabled;
+          if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+          playSfx('click');
+          syncControlButtons();
+          saveState();
+          showToast(state.voiceEnabled ? 'Vocal synthesis enabled' : 'Vocal synthesis muted');
+        });
+
+        document.getElementById('toggle-sfx-btn').addEventListener('click', () => {
+          state.sfxEnabled = !state.sfxEnabled;
+          if (state.sfxEnabled) playSfx('click');
+          syncControlButtons();
+          saveState();
+          showToast(state.sfxEnabled ? 'HUD sound effects enabled' : 'HUD sound effects muted');
+        });
+
+        // Core click & pulse
+        const triggerPulse = () => {
+          corePulseBoost = 1.4;
+          playSfx('pulse');
+          showToast('Arc Reactor pulse nominal.', 'info');
+        };
+        document.getElementById('core-container').addEventListener('click', triggerPulse);
+        document.getElementById('core-pulse-btn').addEventListener('click', triggerPulse);
+
+        // Quick command buttons
+        document.querySelectorAll('.quick-cmd').forEach(btn => {
+          btn.addEventListener('click', () => {
+            handleUserCommand(btn.dataset.cmd);
+          });
+        });
+
+        // Command form
+        document.getElementById('command-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('command-input');
+          const val = input.value.trim();
+          if (!val) return;
+          input.value = '';
+          handleUserCommand(val);
+        });
+
+        // Mic button
+        document.getElementById('mic-btn').addEventListener('click', () => {
+          if (!recognition) recognition = setupSpeechRecognition();
+          if (!recognition) {
+            showToast('Voice recognition is not supported in this browser.', 'warn');
+            return;
+          }
+          if (isListening) {
+            recognition.stop();
+          } else {
+            try {
+              recognition.start();
+            } catch (_) {
+              showToast('Unable to start microphone.', 'warn');
+            }
+          }
+        });
+
+        // Help & Clear Chat
+        document.getElementById('help-cmd-btn').addEventListener('click', () => handleUserCommand('capabilities'));
+        document.getElementById('clear-chat-btn').addEventListener('click', () => {
+          playSfx('click');
+          state.messages = [];
+          appendMessage('jarvis', 'Terminal log cleared. Standing by for your next directive.');
+        });
+
+        // Right panel tabs
+        document.querySelectorAll('.right-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            playSfx('click');
+            switchRightTab(btn.dataset.tab);
+          });
+        });
+
+        // Quick Task Form & List Delegation
+        document.getElementById('quick-task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('quick-task-input');
+          if (!input.value.trim()) return;
+          playSfx('click');
+          addTask(input.value.trim());
+          input.value = '';
+        });
+
+        document.getElementById('tasks-list').addEventListener('click', (e) => {
+          const toggleBtn = e.target.closest('[data-toggle-task]');
+          if (toggleBtn) {
+            const id = toggleBtn.dataset.toggleTask;
+            const task = state.tasks.find(t => t.id === id);
+            if (task) {
+              task.done = !task.done;
+              playSfx('click');
+              saveState();
+              renderTasks();
+            }
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-task]');
+          if (delBtn) {
+            state.tasks = state.tasks.filter(t => t.id !== delBtn.dataset.delTask);
+            playSfx('click');
+            saveState();
+            renderTasks();
+          }
+        });
+
+        document.getElementById('clear-done-tasks-btn').addEventListener('click', () => {
+          const before = state.tasks.length;
+          state.tasks = state.tasks.filter(t => !t.done);
+          if (state.tasks.length !== before) {
+            playSfx('click');
+            saveState();
+            renderTasks();
+            showToast('Completed objectives purged.');
+          }
+        });
+
+        // Quick Timer Form & Delegation
+        document.getElementById('quick-timer-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const labelInput = document.getElementById('quick-timer-label');
+          const minsInput = document.getElementById('quick-timer-mins');
+          const mins = parseFloat(minsInput.value);
+          if (!Number.isFinite(mins) || mins <= 0) return;
+          const label = labelInput.value.trim() || `${mins}m Countdown`;
+          playSfx('click');
+          addTimer(label, Math.max(1, Math.round(mins * 60)));
+          labelInput.value = '';
+        });
+
+        document.getElementById('timers-list').addEventListener('click', (e) => {
+          const toggleBtn = e.target.closest('[data-toggle-timer]');
+          if (toggleBtn) {
+            const tm = state.timers.find(x => x.id === toggleBtn.dataset.toggleTimer);
+            if (tm && tm.remaining > 0) {
+              tm.running = !tm.running;
+              playSfx('click');
+              renderTimers();
+            }
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-timer]');
+          if (delBtn) {
+            state.timers = state.timers.filter(x => x.id !== delBtn.dataset.delTimer);
+            playSfx('click');
+            renderTimers();
+          }
+        });
+
+        // Quick Memory Form & Delegation
+        document.getElementById('quick-memory-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const kEl = document.getElementById('quick-mem-key');
+          const vEl = document.getElementById('quick-mem-val');
+          const k = kEl.value.trim().toLowerCase();
+          const v = vEl.value.trim();
+          if (!k || !v) return;
+          state.memory[k] = v;
+          playSfx('click');
+          saveState();
+          renderMemory();
+          kEl.value = '';
+          vEl.value = '';
+          showToast(`Saved "${k}" to Neural Memory`, 'success');
+        });
+
+        document.getElementById('memory-list').addEventListener('click', (e) => {
+          const delBtn = e.target.closest('[data-del-mem]');
+          if (delBtn) {
+            delete state.memory[delBtn.dataset.delMem];
+            playSfx('click');
+            saveState();
+            renderMemory();
+          }
+        });
+
+        // Settings Modal
+        const modal = document.getElementById('settings-modal');
+        const openModal = () => {
+          playSfx('click');
+          document.getElementById('api-key-input').value = state.apiKey || '';
+          document.getElementById('voice-rate-input').value = String(state.voiceRate);
+          document.getElementById('voice-rate-val').textContent = `${state.voiceRate.toFixed(2)}x`;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        };
+        const closeModal = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        };
+
+        document.getElementById('open-settings-btn').addEventListener('click', openModal);
+        document.getElementById('close-settings-btn').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        document.getElementById('voice-rate-input').addEventListener('input', (e) => {
+          document.getElementById('voice-rate-val').textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
+        });
+
+        document.getElementById('save-settings-btn').addEventListener('click', () => {
+          state.apiKey = document.getElementById('api-key-input').value.trim();
+          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.05;
+          saveState();
+          syncControlButtons();
+          playSfx('reply');
+          closeModal();
+          showToast(state.apiKey ? 'Gemini Live API linked to J.A.R.V.I.S.' : 'Core configuration saved.', 'success');
+        });
+
+        document.getElementById('clear-api-key-btn').addEventListener('click', () => {
+          state.apiKey = '';
+          document.getElementById('api-key-input').value = '';
+          saveState();
+          syncControlButtons();
+          showToast('Disconnected Gemini API key.');
+        });
+
+        window.addEventListener('resize', resizeCanvases);
+      }
+
+      // Boot sequence
+      window.addEventListener('load', () => {
+        if (window.lucide && window.lucide.createIcons) {
+          window.lucide.createIcons();
+        }
+        document.body.setAttribute('data-protocol', state.protocol);
+        document.querySelectorAll('.proto-btn').forEach(btn => {
+          const active = btn.dataset.proto === state.protocol;
+          btn.classList.toggle('hud-btn-active', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+
+        syncControlButtons();
+        renderTasks();
+        renderTimers();
+        renderMemory();
+        bindEvents();
+        resizeCanvases();
+        initHardwareTelemetry();
+        updateClockAndTelemetry();
+        setInterval(updateClockAndTelemetry, 1000);
+
+        appendMessage(
+          'jarvis',
+          `Good day. **J.A.R.V.I.S. Mark IX** is online and calibrated.\nTry a **Quick Protocol** on the left, click the **Mic** for voice commands, or type anything—from \`sqrt(144) * 18.5\` and \`100 km to miles\` to \`set a timer for 2 minutes\` or \`remember my name is Tony\`.`
+        );
+
+        requestAnimationFrame(renderLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
