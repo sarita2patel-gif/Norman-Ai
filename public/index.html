@@ -2,45 +2,46 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S. MK-IX — Holographic AI Agent</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>N.O.R.M.A.N. — Interactive 3D Neural AI</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --hud-primary: #00f0ff;
-      --hud-primary-rgb: 0, 240, 255;
-      --hud-secondary: #38bdf8;
-      --hud-accent: #f59e0b;
-      --hud-bg: #030812;
-      --hud-panel: rgba(7, 17, 32, 0.78);
-      --hud-border: rgba(0, 240, 255, 0.24);
-      --hud-glow: 0 0 18px rgba(0, 240, 255, 0.28);
+      --hud-primary: #ff9f1c;
+      --hud-primary-rgb: 255, 159, 28;
+      --hud-secondary: #ffd166;
+      --hud-accent: #ff6b00;
+      --hud-bg: #050302;
+      --hud-panel: rgba(16, 10, 5, 0.84);
+      --hud-border: rgba(255, 159, 28, 0.28);
+      --hud-glow: 0 0 20px rgba(255, 159, 28, 0.34);
     }
 
     body[data-protocol="combat"] {
-      --hud-primary: #ff3b30;
-      --hud-primary-rgb: 255, 59, 48;
-      --hud-secondary: #ffb800;
-      --hud-accent: #fbbf24;
-      --hud-bg: #110406;
-      --hud-panel: rgba(28, 8, 12, 0.8);
-      --hud-border: rgba(255, 59, 48, 0.3);
-      --hud-glow: 0 0 20px rgba(255, 59, 48, 0.32);
+      --hud-primary: #ff2a2a;
+      --hud-primary-rgb: 255, 42, 42;
+      --hud-secondary: #ff6b35;
+      --hud-accent: #ff0033;
+      --hud-bg: #0c0203;
+      --hud-panel: rgba(26, 6, 8, 0.86);
+      --hud-border: rgba(255, 42, 42, 0.36);
+      --hud-glow: 0 0 24px rgba(255, 42, 42, 0.42);
     }
 
     body[data-protocol="stealth"] {
       --hud-primary: #00ff9d;
       --hud-primary-rgb: 0, 255, 157;
-      --hud-secondary: #10b981;
-      --hud-accent: #34d399;
-      --hud-bg: #020d08;
-      --hud-panel: rgba(5, 22, 15, 0.8);
-      --hud-border: rgba(0, 255, 157, 0.25);
-      --hud-glow: 0 0 18px rgba(0, 255, 157, 0.26);
+      --hud-secondary: #34d399;
+      --hud-accent: #10b981;
+      --hud-bg: #020b07;
+      --hud-panel: rgba(5, 20, 14, 0.84);
+      --hud-border: rgba(0, 255, 157, 0.28);
+      --hud-glow: 0 0 20px rgba(0, 255, 157, 0.3);
     }
 
     * {
@@ -51,7 +52,7 @@
       margin: 0;
       padding: 0;
       background-color: var(--hud-bg);
-      color: #e2f1ff;
+      color: #f8efe6;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       overflow-x: hidden;
       min-height: 100vh;
@@ -66,17 +67,16 @@
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }
 
-    /* Subtle holographic background grid */
     .hud-backdrop {
       position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 0;
       background-image:
-        radial-gradient(circle at 50% 35%, rgba(var(--hud-primary-rgb), 0.12), transparent 55%),
-        linear-gradient(rgba(var(--hud-primary-rgb), 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(var(--hud-primary-rgb), 0.045) 1px, transparent 1px);
-      background-size: 100% 100%, 42px 42px, 42px 42px;
+        radial-gradient(circle at 50% 34%, rgba(var(--hud-primary-rgb), 0.14), transparent 58%),
+        linear-gradient(rgba(var(--hud-primary-rgb), 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--hud-primary-rgb), 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
     }
 
     .hud-scanlines {
@@ -86,18 +86,18 @@
       z-index: 1;
       background: repeating-linear-gradient(
         0deg,
-        rgba(0, 0, 0, 0.0) 0px,
-        rgba(0, 0, 0, 0.0) 2px,
-        rgba(0, 0, 0, 0.11) 3px,
-        rgba(0, 0, 0, 0.11) 4px
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.12) 3px,
+        rgba(0, 0, 0, 0.12) 4px
       );
-      opacity: 0.45;
+      opacity: 0.42;
     }
 
     .hud-panel {
       background: var(--hud-panel);
       border: 1px solid var(--hud-border);
-      box-shadow: inset 0 0 24px rgba(var(--hud-primary-rgb), 0.05), 0 8px 32px rgba(0, 0, 0, 0.45);
+      box-shadow: inset 0 0 26px rgba(var(--hud-primary-rgb), 0.06), 0 8px 34px rgba(0, 0, 0, 0.55);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       position: relative;
@@ -108,11 +108,10 @@
     .hud-panel::after {
       content: "";
       position: absolute;
-      width: 10px;
-      height: 10px;
+      width: 11px;
+      height: 11px;
       pointer-events: none;
-      border-color: var(--hud-primary);
-      opacity: 0.75;
+      opacity: 0.85;
     }
 
     .hud-panel::before {
@@ -140,39 +139,38 @@
     }
 
     .hud-btn {
-      background: rgba(var(--hud-primary-rgb), 0.08);
-      border: 1px solid rgba(var(--hud-primary-rgb), 0.28);
-      color: #e6f8ff;
+      background: rgba(var(--hud-primary-rgb), 0.1);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.32);
+      color: #fff5e6;
       transition: all 0.2s ease;
     }
 
     .hud-btn:hover {
-      background: rgba(var(--hud-primary-rgb), 0.2);
+      background: rgba(var(--hud-primary-rgb), 0.24);
       border-color: var(--hud-primary);
       box-shadow: var(--hud-glow);
     }
 
     .hud-btn-active {
-      background: rgba(var(--hud-primary-rgb), 0.25);
+      background: rgba(var(--hud-primary-rgb), 0.28);
       border-color: var(--hud-primary);
       color: #ffffff;
       box-shadow: var(--hud-glow);
     }
 
     .hud-chip {
-      background: rgba(var(--hud-primary-rgb), 0.07);
-      border: 1px solid rgba(var(--hud-primary-rgb), 0.22);
-      color: #cceeff;
+      background: rgba(var(--hud-primary-rgb), 0.08);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.24);
+      color: #fde8cd;
       transition: all 0.18s ease;
     }
 
     .hud-chip:hover {
-      background: rgba(var(--hud-primary-rgb), 0.2);
+      background: rgba(var(--hud-primary-rgb), 0.22);
       border-color: var(--hud-primary);
       transform: translateY(-1px);
     }
 
-    /* Custom subtle scrollbar */
     .hud-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -181,24 +179,24 @@
       background: rgba(255, 255, 255, 0.02);
     }
     .hud-scroll::-webkit-scrollbar-thumb {
-      background: rgba(var(--hud-primary-rgb), 0.28);
+      background: rgba(var(--hud-primary-rgb), 0.32);
       border-radius: 9999px;
     }
     .hud-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(var(--hud-primary-rgb), 0.5);
+      background: rgba(var(--hud-primary-rgb), 0.55);
     }
 
     @keyframes pulse-ring {
       0% { transform: scale(0.95); opacity: 0.9; }
-      70% { transform: scale(1.15); opacity: 0; }
-      100% { transform: scale(1.15); opacity: 0; }
+      70% { transform: scale(1.16); opacity: 0; }
+      100% { transform: scale(1.16); opacity: 0; }
     }
 
     .mic-listening {
       position: relative;
-      background: rgba(255, 59, 48, 0.25) !important;
-      border-color: #ff3b30 !important;
-      color: #ff8a80 !important;
+      background: rgba(255, 42, 42, 0.28) !important;
+      border-color: #ff2a2a !important;
+      color: #ff9a9a !important;
     }
 
     .mic-listening::after {
@@ -206,236 +204,300 @@
       position: absolute;
       inset: -4px;
       border-radius: inherit;
-      border: 2px solid #ff3b30;
+      border: 2px solid #ff2a2a;
       animation: pulse-ring 1.3s infinite;
       pointer-events: none;
     }
 
-    .msg-bubble-jarvis {
-      background: linear-gradient(135deg, rgba(var(--hud-primary-rgb), 0.11), rgba(10, 22, 40, 0.72));
-      border: 1px solid rgba(var(--hud-primary-rgb), 0.26);
+    .msg-bubble-norman {
+      background: linear-gradient(135deg, rgba(var(--hud-primary-rgb), 0.13), rgba(18, 11, 5, 0.8));
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.3);
     }
 
     .msg-bubble-user {
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.15);
     }
 
     pre.code-block {
-      background: rgba(2, 6, 14, 0.85);
-      border: 1px solid rgba(var(--hud-primary-rgb), 0.25);
+      background: rgba(5, 3, 2, 0.9);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.3);
       border-radius: 0.5rem;
       padding: 0.75rem;
       overflow-x: auto;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.78rem;
       line-height: 1.45;
-      color: #a5f3fc;
+      color: #ffd166;
       margin-top: 0.5rem;
+    }
+
+    /* Interactive 3D Orb Stage */
+    #orb-stage {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    #orb-stage:active {
+      cursor: grabbing;
+    }
+
+    .orb-node-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease, transform 0.12s ease;
+      background: rgba(8, 5, 2, 0.86);
+      border: 1px solid rgba(var(--hud-primary-rgb), 0.55);
+      box-shadow: 0 0 14px rgba(var(--hud-primary-rgb), 0.28);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .orb-node-tag:hover {
+      border-color: #ffffff;
+      z-index: 30;
+    }
+
+    /* Combat flash overlay */
+    #combat-flash {
+      pointer-events: none;
+      transition: opacity 0.35s ease;
     }
   </style>
 </head>
-<body data-protocol="standard" class="antialiased selection:bg-cyan-500/30 selection:text-white">
+<body data-protocol="standard" class="antialiased selection:bg-amber-500/30 selection:text-white">
   <div class="hud-backdrop"></div>
   <div class="hud-scanlines"></div>
+  <div id="combat-flash" class="fixed inset-0 z-40 opacity-0 bg-red-600/25"></div>
 
   <div class="relative z-10 min-h-screen flex flex-col max-w-[1600px] mx-auto px-3 sm:px-5 py-3 gap-3">
     <!-- Top Command Bar -->
     <header class="hud-panel rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg flex items-center justify-center border hud-border-primary bg-black/40 relative">
-          <i data-lucide="cpu" class="w-5 h-5 hud-text-primary"></i>
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center border hud-border-primary bg-black/50 relative">
+          <i data-lucide="orbit" class="w-5 h-5 hud-text-primary"></i>
           <span id="online-dot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="font-orbitron font-bold text-sm sm:text-base tracking-widest hud-text-primary">J.A.R.V.I.S.</h1>
-            <span class="font-mono-hud text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">MK-IX</span>
-            <span id="brain-mode-badge" class="font-mono-hud text-[10px] px-2 py-0.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 text-cyan-200">NEURAL CORE</span>
+            <h1 class="font-orbitron font-bold text-sm sm:text-base tracking-widest hud-text-primary">NORMAN</h1>
+            <span id="protocol-tag" class="font-mono-hud text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-amber-200">NORMAL</span>
+            <span id="brain-mode-badge" class="font-mono-hud text-[10px] px-2 py-0.5 rounded-full border border-amber-400/35 bg-amber-500/10 text-amber-200">NEURAL CORE</span>
           </div>
-          <p class="text-[11px] text-slate-400 font-mono-hud hidden sm:block">JUST A RATHER VERY INTELLIGENT SYSTEM</p>
+          <p class="text-[11px] text-amber-100/60 font-mono-hud hidden sm:block">INTERACTIVE 3D NEURAL ASSISTANT</p>
         </div>
       </div>
 
       <!-- Protocol Switcher & Controls -->
       <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center rounded-lg p-0.5 bg-black/40 border border-white/10" role="group" aria-label="HUD Protocol">
-          <button id="proto-standard" type="button" data-proto="standard" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold transition hud-btn-active">STANDARD</button>
-          <button id="proto-combat" type="button" data-proto="combat" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition">COMBAT</button>
-          <button id="proto-stealth" type="button" data-proto="stealth" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition">STEALTH</button>
+        <div class="flex items-center rounded-lg p-0.5 bg-black/50 border border-white/10" role="group" aria-label="Operating Mode">
+          <button id="proto-standard" type="button" data-proto="standard" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold transition hud-btn-active">NORMAL</button>
+          <button id="proto-combat" type="button" data-proto="combat" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-stone-400 hover:text-white transition">COMBAT</button>
+          <button id="proto-stealth" type="button" data-proto="stealth" class="proto-btn px-2.5 py-1 rounded-md text-[11px] font-mono-hud font-semibold text-stone-400 hover:text-white transition">STEALTH</button>
         </div>
 
-        <button id="toggle-voice-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle Voice Synthesis">
+        <button id="toggle-voice-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle Norman's Voice">
           <i data-lucide="volume-2" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Voice</span>
         </button>
 
-        <button id="toggle-sfx-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle HUD Sound Effects">
+        <button id="toggle-sfx-btn" type="button" class="hud-btn hud-btn-active rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Toggle Sound Effects">
           <i data-lucide="audio-waveform" class="w-4 h-4"></i>
           <span class="hidden sm:inline">SFX</span>
         </button>
 
-        <button id="open-settings-btn" type="button" class="hud-btn rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Configure Live Gemini API">
+        <button id="open-settings-btn" type="button" class="hud-btn rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 text-xs font-medium" title="Voice & API Configuration">
           <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-          <span class="hidden md:inline">Core Config</span>
+          <span class="hidden md:inline">Config</span>
         </button>
 
         <div class="hidden xl:flex flex-col items-end pl-2 border-l border-white/10 font-mono-hud">
           <span id="hud-clock" class="text-sm font-bold hud-text-primary tracking-wider">--:--:--</span>
-          <span id="hud-date" class="text-[10px] text-slate-400">---</span>
+          <span id="hud-date" class="text-[10px] text-stone-400">---</span>
         </div>
       </div>
     </header>
 
     <!-- Main 3-Column HUD Grid -->
     <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-      <!-- LEFT PANEL: Telemetry & Quick Protocols -->
+      <!-- LEFT PANEL: Telemetry & Quick Actions -->
       <section class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
-        <!-- System Telemetry -->
         <div class="hud-panel rounded-xl p-4 flex flex-col gap-3">
           <div class="flex items-center justify-between">
             <h2 class="font-orbitron text-xs tracking-widest uppercase hud-text-primary flex items-center gap-2">
               <i data-lucide="activity" class="w-4 h-4"></i> System Telemetry
             </h2>
-            <span id="telemetry-status" class="font-mono-hud text-[10px] text-emerald-400">OPTIMAL</span>
+            <span id="telemetry-status" class="font-mono-hud text-[10px] text-emerald-400">NOMINAL</span>
           </div>
 
-          <!-- Arc Reactor / Power Bar -->
           <div class="space-y-1.5">
             <div class="flex justify-between text-xs font-mono-hud">
-              <span class="text-slate-400">ARC REACTOR / PWR</span>
+              <span class="text-stone-400">CORE POWER</span>
               <span id="metric-power" class="hud-text-primary font-semibold">98%</span>
             </div>
-            <div class="h-2 rounded-full bg-black/50 overflow-hidden border border-white/10">
+            <div class="h-2 rounded-full bg-black/55 overflow-hidden border border-white/10">
               <div id="bar-power" class="h-full rounded-full transition-all duration-500" style="width: 98%; background: var(--hud-primary);"></div>
             </div>
           </div>
 
-          <!-- Neural Load -->
           <div class="space-y-1.5">
             <div class="flex justify-between text-xs font-mono-hud">
-              <span class="text-slate-400">NEURAL LOAD</span>
-              <span id="metric-load" class="text-slate-200 font-semibold">24%</span>
+              <span class="text-stone-400">NEURAL LOAD</span>
+              <span id="metric-load" class="text-stone-200 font-semibold">22%</span>
             </div>
-            <div class="h-2 rounded-full bg-black/50 overflow-hidden border border-white/10">
-              <div id="bar-load" class="h-full rounded-full transition-all duration-500 bg-amber-400" style="width: 24%;"></div>
+            <div class="h-2 rounded-full bg-black/55 overflow-hidden border border-white/10">
+              <div id="bar-load" class="h-full rounded-full transition-all duration-500 bg-amber-300" style="width: 22%;"></div>
             </div>
           </div>
 
-          <!-- Hardware Stats Grid -->
           <div class="grid grid-cols-2 gap-2 pt-1 font-mono-hud">
-            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
-              <div class="text-[10px] text-slate-400">CPU CORES</div>
-              <div id="metric-cores" class="text-sm font-bold text-slate-100 mt-0.5">--</div>
+            <div class="rounded-lg bg-black/45 border border-white/10 p-2.5">
+              <div class="text-[10px] text-stone-400">CPU CORES</div>
+              <div id="metric-cores" class="text-sm font-bold text-stone-100 mt-0.5">--</div>
             </div>
-            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
-              <div class="text-[10px] text-slate-400">UPLINK</div>
+            <div class="rounded-lg bg-black/45 border border-white/10 p-2.5">
+              <div class="text-[10px] text-stone-400">UPLINK</div>
               <div id="metric-network" class="text-sm font-bold text-emerald-400 mt-0.5">ONLINE</div>
             </div>
-            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
-              <div class="text-[10px] text-slate-400">HUD FPS</div>
-              <div id="metric-fps" class="text-sm font-bold hud-text-primary mt-0.5">60</div>
+            <div class="rounded-lg bg-black/45 border border-white/10 p-2.5">
+              <div class="text-[10px] text-stone-400">ORB ZOOM</div>
+              <div id="metric-zoom" class="text-sm font-bold hud-text-primary mt-0.5">1.0x</div>
             </div>
-            <div class="rounded-lg bg-black/35 border border-white/10 p-2.5">
-              <div class="text-[10px] text-slate-400">RESPONSE</div>
-              <div id="metric-latency" class="text-sm font-bold text-slate-100 mt-0.5">14 ms</div>
+            <div class="rounded-lg bg-black/45 border border-white/10 p-2.5">
+              <div class="text-[10px] text-stone-400">RESPONSE</div>
+              <div id="metric-latency" class="text-sm font-bold text-stone-100 mt-0.5">12 ms</div>
             </div>
           </div>
 
-          <!-- Live Waveform Sparkline -->
-          <div class="rounded-lg bg-black/45 border border-white/10 p-2">
-            <div class="flex justify-between items-center text-[10px] font-mono-hud text-slate-400 mb-1">
-              <span>SYNAPTIC OSCILLOSCOPE</span>
-              <span id="core-state-mini" class="hud-text-primary">STANDBY</span>
+          <div class="rounded-lg bg-black/55 border border-white/10 p-2">
+            <div class="flex justify-between items-center text-[10px] font-mono-hud text-stone-400 mb-1">
+              <span>SYNAPTIC WAVEFORM</span>
+              <span id="core-state-mini" class="hud-text-primary">IDLE</span>
             </div>
-            <div class="relative h-16 w-full">
+            <div class="relative h-14 w-full">
               <canvas id="telemetry-canvas" class="w-full h-full block"></canvas>
             </div>
           </div>
         </div>
 
-        <!-- Quick Command Protocols -->
+        <!-- Quick Actions -->
         <div class="hud-panel rounded-xl p-4 flex-1 flex flex-col gap-2.5">
           <h2 class="font-orbitron text-xs tracking-widest uppercase hud-text-primary flex items-center gap-2">
-            <i data-lucide="zap" class="w-4 h-4"></i> Quick Protocols
+            <i data-lucide="zap" class="w-4 h-4"></i> Quick Commands
           </h2>
-          <p class="text-xs text-slate-400">Tap any directive to execute immediately:</p>
+          <p class="text-xs text-stone-400">Tap any directive to run instantly:</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 mt-1">
-            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Run full system diagnostics">
-              <span class="flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Run System Diagnostics</span>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Switch to combat mode">
+              <span class="flex items-center gap-2"><i data-lucide="shield-alert" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Engage Combat Mode</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Run system diagnostics">
+              <span class="flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Run Diagnostics</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
             <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Calculate sqrt(144) * 18.5 + 15% of 420">
-              <span class="flex items-center gap-2"><i data-lucide="calculator" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Complex Math Engine</span>
+              <span class="flex items-center gap-2"><i data-lucide="calculator" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Smart Math Solver</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
             <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Set a timer for 2 minutes">
-              <span class="flex items-center gap-2"><i data-lucide="timer" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Start 2-Min Countdown</span>
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
-            </button>
-            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Add task: Calibrate Mark IX flight stabilizers">
-              <span class="flex items-center gap-2"><i data-lucide="list-plus" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Add Mission Task</span>
+              <span class="flex items-center gap-2"><i data-lucide="timer" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Start 2-Min Timer</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
             <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Generate a secure 20-character password">
-              <span class="flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Cryptographic Keygen</span>
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
-            </button>
-            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Write a Python binary search function">
-              <span class="flex items-center gap-2"><i data-lucide="code-2" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Synthesize Code Snippet</span>
+              <span class="flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Generate Password</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
           </div>
         </div>
       </section>
 
-      <!-- CENTER PANEL: Holographic Neural Core + Conversation Terminal -->
+      <!-- CENTER PANEL: Interactive 3D Golden Holographic Orb + Chat -->
       <section class="lg:col-span-6 flex flex-col gap-3 order-1 lg:order-2">
-        <!-- Arc Reactor / Neural Core Visualizer -->
-        <div class="hud-panel rounded-xl p-3 sm:p-4 flex flex-col items-center justify-center relative overflow-hidden">
-          <div class="w-full flex items-center justify-between text-[11px] font-mono-hud text-slate-400 mb-1">
-            <span>CORE: <strong id="core-status-label" class="hud-text-primary">IDLE // AWAITING DIRECTIVE</strong></span>
-            <button id="core-pulse-btn" type="button" class="text-[11px] hud-text-primary hover:underline flex items-center gap-1">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Pulse Core
-            </button>
+        <!-- 3D Neural Orb Container -->
+        <div class="hud-panel rounded-xl p-3 flex flex-col relative overflow-hidden">
+          <!-- Decorative top HUD bar inspired by reference -->
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-hud text-stone-400 mb-1.5 z-20 relative">
+            <div class="flex items-center gap-2">
+              <span class="inline-block w-8 h-1.5 rounded-sm" style="background: var(--hud-primary);"></span>
+              <span>CORE: <strong id="core-status-label" class="hud-text-primary">READY // DRAG TO ROTATE • PINCH TO ZOOM</strong></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="orb-zoom-out" type="button" class="hud-btn w-7 h-7 rounded-md flex items-center justify-center text-xs" title="Zoom Out">
+                <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="orb-zoom-in" type="button" class="hud-btn w-7 h-7 rounded-md flex items-center justify-center text-xs" title="Zoom In to Inspect Internal Data">
+                <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="orb-reset-btn" type="button" class="hud-btn px-2 h-7 rounded-md flex items-center gap-1 text-[10px] font-mono-hud" title="Reset Orb View">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+              </button>
+            </div>
           </div>
 
-          <div class="relative w-full h-52 sm:h-60 flex items-center justify-center cursor-pointer select-none" id="core-container" title="Click to pulse J.A.R.V.I.S. core">
-            <canvas id="jarvis-core-canvas" class="w-full h-full block"></canvas>
-            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span id="core-center-text" class="font-orbitron text-[11px] sm:text-xs font-bold tracking-[0.25em] text-white/90 drop-shadow-[0_0_8px_rgba(0,240,255,0.8)]">ONLINE</span>
+          <!-- Interactive 3D Stage -->
+          <div id="orb-stage" class="relative w-full h-64 sm:h-72 lg:h-80 rounded-lg overflow-hidden bg-[#040201] border border-white/10">
+            <div id="orb-webgl-mount" class="w-full h-full"></div>
+
+            <!-- 3D Projected Internal Data Nodes (visible when zoomed in) -->
+            <div id="orb-nodes-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+            <!-- Zoom-in Deep Scan Banner -->
+            <div id="deep-scan-banner" class="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between opacity-0 transition-opacity duration-300">
+              <span class="font-mono-hud text-[10px] px-2 py-0.5 rounded bg-black/75 border hud-border-primary hud-text-primary tracking-wider">
+                INTERNAL MATRIX SCAN ACTIVE
+              </span>
+              <span id="deep-scan-depth" class="font-mono-hud text-[10px] px-2 py-0.5 rounded bg-black/75 border border-white/15 text-amber-200">
+                ZOOM 1.8x
+              </span>
+            </div>
+
+            <!-- Selected Node Inspection Card -->
+            <div id="node-inspector" class="hidden absolute bottom-2.5 left-2.5 right-2.5 z-30 rounded-lg bg-black/90 border hud-border-primary px-3 py-2 backdrop-blur-md">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div id="inspector-title" class="font-orbitron text-[11px] hud-text-primary tracking-wider">NODE</div>
+                  <div id="inspector-desc" class="text-xs text-stone-200 mt-0.5">Details</div>
+                </div>
+                <button id="inspector-close" type="button" class="text-stone-400 hover:text-white p-1">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Subtle bottom hint when not zoomed -->
+            <div id="orb-hint" class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 font-mono-hud text-[10px] text-amber-200/70 bg-black/60 px-2.5 py-0.5 rounded-full border border-white/10 whitespace-nowrap transition-opacity duration-300">
+              Drag to spin • Pinch or tap + to zoom inside orb
             </div>
           </div>
         </div>
 
-        <!-- AI Command & Response Terminal -->
-        <div class="hud-panel rounded-xl flex-1 flex flex-col min-h-[340px] max-h-[540px] overflow-hidden">
+        <!-- Chat Terminal -->
+        <div class="hud-panel rounded-xl flex-1 flex flex-col min-h-[310px] max-h-[500px] overflow-hidden">
           <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <i data-lucide="terminal" class="w-4 h-4 hud-text-primary"></i>
-              <span class="font-orbitron text-xs tracking-widest uppercase hud-text-primary">Neural Comms Link</span>
+              <i data-lucide="message-square-text" class="w-4 h-4 hud-text-primary"></i>
+              <span class="font-orbitron text-xs tracking-widest uppercase hud-text-primary">Norman Comms</span>
             </div>
             <div class="flex items-center gap-2">
-              <button id="help-cmd-btn" type="button" class="text-[11px] font-mono-hud text-slate-400 hover:text-white transition">Capabilities</button>
-              <span class="text-slate-600">|</span>
-              <button id="clear-chat-btn" type="button" class="text-[11px] font-mono-hud text-slate-400 hover:text-rose-400 transition">Clear Log</button>
+              <button id="help-cmd-btn" type="button" class="text-[11px] font-mono-hud text-stone-400 hover:text-white transition">Commands</button>
+              <span class="text-stone-600">|</span>
+              <button id="clear-chat-btn" type="button" class="text-[11px] font-mono-hud text-stone-400 hover:text-rose-400 transition">Clear</button>
             </div>
           </div>
 
-          <!-- Messages Feed -->
           <div id="chat-feed" class="flex-1 overflow-y-auto hud-scroll p-4 space-y-3"></div>
 
-          <!-- Input Bar -->
-          <form id="command-form" class="p-3 border-t border-white/10 bg-black/35 flex items-center gap-2">
-            <button id="mic-btn" type="button" class="hud-btn w-10 h-10 rounded-lg flex items-center justify-center shrink-0" title="Voice Command (Speech-to-Text)">
+          <form id="command-form" class="p-3 border-t border-white/10 bg-black/40 flex items-center gap-2">
+            <button id="mic-btn" type="button" class="hud-btn w-10 h-10 rounded-lg flex items-center justify-center shrink-0" title="Voice Input">
               <i data-lucide="mic" class="w-4 h-4"></i>
             </button>
             <input
               id="command-input"
               type="text"
               autocomplete="off"
-              placeholder="Ask J.A.R.V.I.S. anything — math, tasks, timers, code, memory..."
-              class="flex-1 bg-black/50 border border-white/15 focus:border-cyan-400/70 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-slate-400 outline-none transition"
+              placeholder="Talk to Norman — ask anything, set timers, manage tasks..."
+              class="flex-1 bg-black/55 border border-white/15 focus:border-amber-400/75 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-stone-400 outline-none transition"
             />
             <button id="send-btn" type="submit" class="hud-btn hud-btn-active px-4 h-10 rounded-lg font-mono-hud text-xs font-bold tracking-wider flex items-center gap-1.5 shrink-0">
               <span>SEND</span>
@@ -445,20 +507,19 @@
         </div>
       </section>
 
-      <!-- RIGHT PANEL: Mission Queue, Timers & Neural Memory -->
+      <!-- RIGHT PANEL: Tasks, Timers & Memory -->
       <section class="lg:col-span-3 flex flex-col gap-3 order-3">
         <div class="hud-panel rounded-xl p-4 flex-1 flex flex-col min-h-[380px]">
-          <!-- Right Panel Tabs -->
-          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-black/45 border border-white/10 mb-3">
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-black/50 border border-white/10 mb-3">
             <button type="button" data-tab="tasks" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold transition hud-btn-active flex items-center justify-center gap-1">
               <span>TASKS</span>
               <span id="badge-tasks" class="text-[10px] px-1 rounded bg-black/40">0</span>
             </button>
-            <button type="button" data-tab="timers" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+            <button type="button" data-tab="timers" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-stone-400 hover:text-white transition flex items-center justify-center gap-1">
               <span>TIMERS</span>
               <span id="badge-timers" class="text-[10px] px-1 rounded bg-black/40">0</span>
             </button>
-            <button type="button" data-tab="memory" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-1">
+            <button type="button" data-tab="memory" class="right-tab-btn px-2 py-1.5 rounded-md text-[11px] font-mono-hud font-semibold text-stone-400 hover:text-white transition flex items-center justify-center gap-1">
               <span>MEMORY</span>
               <span id="badge-memory" class="text-[10px] px-1 rounded bg-black/40">0</span>
             </button>
@@ -467,87 +528,93 @@
           <!-- TAB 1: TASKS -->
           <div id="tab-panel-tasks" class="right-tab-panel flex-1 flex flex-col gap-3">
             <form id="quick-task-form" class="flex gap-1.5">
-              <input id="quick-task-input" type="text" placeholder="New mission objective..." class="flex-1 bg-black/45 border border-white/15 focus:border-cyan-400/60 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
-              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs font-mono-hud" title="Add Task">
+              <input id="quick-task-input" type="text" placeholder="Add a new task..." class="flex-1 bg-black/50 border border-white/15 focus:border-amber-400/60 rounded-lg px-3 py-1.5 text-xs text-white placeholder-stone-400 outline-none" />
+              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs" title="Add Task">
                 <i data-lucide="plus" class="w-4 h-4"></i>
               </button>
             </form>
             <div id="tasks-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
-            <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-hud text-slate-400">
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-hud text-stone-400">
               <span id="tasks-summary">0 completed</span>
-              <button id="clear-done-tasks-btn" type="button" class="hover:text-rose-400 transition">Purge Done</button>
+              <button id="clear-done-tasks-btn" type="button" class="hover:text-rose-400 transition">Clear Done</button>
             </div>
           </div>
 
           <!-- TAB 2: TIMERS -->
           <div id="tab-panel-timers" class="right-tab-panel hidden flex-1 flex flex-col gap-3">
             <form id="quick-timer-form" class="flex gap-1.5">
-              <input id="quick-timer-label" type="text" placeholder="Label (e.g. Focus)" class="flex-1 min-w-0 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
-              <input id="quick-timer-mins" type="number" min="0.1" step="0.5" value="5" class="w-16 bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white font-mono-hud outline-none" title="Minutes" />
-              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs font-mono-hud" title="Start Timer">
+              <input id="quick-timer-label" type="text" placeholder="Label (e.g. Focus)" class="flex-1 min-w-0 bg-black/50 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-stone-400 outline-none" />
+              <input id="quick-timer-mins" type="number" min="0.1" step="0.5" value="5" class="w-16 bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white font-mono-hud outline-none" title="Minutes" />
+              <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs" title="Start Timer">
                 <i data-lucide="play" class="w-3.5 h-3.5"></i>
               </button>
             </form>
             <div id="timers-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
-            <p class="text-[11px] text-slate-400 font-mono-hud">Tip: Say or type <span class="hud-text-primary">"set a timer for 3 minutes"</span></p>
+            <p class="text-[11px] text-stone-400 font-mono-hud">Tip: Say <span class="hud-text-primary">"set a timer for 3 minutes"</span></p>
           </div>
 
           <!-- TAB 3: MEMORY -->
           <div id="tab-panel-memory" class="right-tab-panel hidden flex-1 flex flex-col gap-3">
             <form id="quick-memory-form" class="flex flex-col gap-1.5">
               <div class="flex gap-1.5">
-                <input id="quick-mem-key" type="text" placeholder="Key (e.g. name)" class="w-2/5 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
-                <input id="quick-mem-val" type="text" placeholder="Value (e.g. Tony)" class="flex-1 bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-400 outline-none" />
-                <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs" title="Store in Neural Memory">
+                <input id="quick-mem-key" type="text" placeholder="Key (e.g. name)" class="w-2/5 bg-black/50 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-stone-400 outline-none" />
+                <input id="quick-mem-val" type="text" placeholder="Value" class="flex-1 bg-black/50 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-stone-400 outline-none" />
+                <button type="submit" class="hud-btn rounded-lg px-2.5 py-1.5 text-xs" title="Save to Memory">
                   <i data-lucide="save" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </form>
             <div id="memory-list" class="flex-1 overflow-y-auto hud-scroll space-y-2 max-h-[420px]"></div>
-            <p class="text-[11px] text-slate-400 font-mono-hud">Tip: Type <span class="hud-text-primary">"remember my favorite color is cyan"</span></p>
+            <p class="text-[11px] text-stone-400 font-mono-hud">Tip: Type <span class="hud-text-primary">"remember my name is Alex"</span></p>
           </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Settings Modal (Optional Gemini Live API Upgrade) -->
+  <!-- Settings Modal -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="hud-panel rounded-xl max-w-md w-full p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-white/10 pb-3">
         <h3 class="font-orbitron text-sm tracking-wider hud-text-primary flex items-center gap-2">
-          <i data-lucide="cpu" class="w-4 h-4"></i> Neural Core Configuration
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> Norman Configuration
         </h3>
-        <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white">
+        <button id="close-settings-btn" type="button" class="text-stone-400 hover:text-white">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div class="space-y-3 text-xs text-slate-300">
+      <div class="space-y-3 text-xs text-stone-300">
         <p class="leading-relaxed">
-          J.A.R.V.I.S. runs a fast, built-in neural engine locally for math, unit conversions, tasks, timers, memory, diagnostics, and code snippets.
-        </p>
-        <p class="leading-relaxed text-slate-400">
-          Optionally connect your own <strong class="text-white">Gemini API key</strong> to unlock full open-ended LLM reasoning while keeping all HUD commands active.
+          When hosted on your Vercel site, Norman automatically uses your secure <strong class="text-white">/api/chat</strong> backend. Leave the key blank to use the public proxy.
         </p>
 
         <div class="space-y-1.5 pt-1">
-          <label for="api-key-input" class="block font-mono-hud text-[11px] text-slate-400 uppercase">Gemini API Key (Optional)</label>
-          <input id="api-key-input" type="password" placeholder="AIza..." class="w-full bg-black/50 border border-white/15 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs text-white font-mono-hud outline-none" />
+          <label for="api-key-input" class="block font-mono-hud text-[11px] text-stone-400 uppercase">Personal Gemini API Key (Optional)</label>
+          <input id="api-key-input" type="password" placeholder="AQ... or AIza..." class="w-full bg-black/55 border border-white/15 focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-white font-mono-hud outline-none" />
         </div>
 
         <div class="space-y-1.5">
-          <label for="voice-rate-input" class="flex justify-between font-mono-hud text-[11px] text-slate-400 uppercase">
-            <span>Voice Cadence</span>
-            <span id="voice-rate-val" class="hud-text-primary">1.05x</span>
+          <label for="voice-rate-input" class="flex justify-between font-mono-hud text-[11px] text-stone-400 uppercase">
+            <span>Voice Speed</span>
+            <span id="voice-rate-val" class="hud-text-primary">1.02x</span>
           </label>
-          <input id="voice-rate-input" type="range" min="0.8" max="1.35" step="0.05" value="1.05" class="w-full accent-cyan-400" />
+          <input id="voice-rate-input" type="range" min="0.8" max="1.3" step="0.02" value="1.02" class="w-full accent-amber-400" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="voice-pitch-input" class="flex justify-between font-mono-hud text-[11px] text-stone-400 uppercase">
+            <span>Voice Pitch (Normal Mode)</span>
+            <span id="voice-pitch-val" class="hud-text-primary">1.00</span>
+          </label>
+          <input id="voice-pitch-input" type="range" min="0.7" max="1.25" step="0.05" value="1.00" class="w-full accent-amber-400" />
+          <p class="text-[11px] text-stone-400">In Combat mode, Norman automatically shifts to a deeper, serious tone.</p>
         </div>
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
         <button id="clear-api-key-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs text-rose-300 hover:bg-rose-500/15 transition">Disconnect Key</button>
-        <button id="save-settings-btn" type="button" class="hud-btn hud-btn-active px-4 py-1.5 rounded-lg text-xs font-mono-hud font-bold">SAVE CONFIG</button>
+        <button id="save-settings-btn" type="button" class="hud-btn hud-btn-active px-4 py-1.5 rounded-lg text-xs font-mono-hud font-bold">SAVE</button>
       </div>
     </div>
   </div>
@@ -560,27 +627,23 @@
       // =========================================================
       // 1. STATE & SAFE STORAGE
       // =========================================================
-      const STORAGE_KEY = 'jarvis_mk9_state_v1';
+      const STORAGE_KEY = 'norman_ai_state_v1';
 
       const defaultState = {
-        protocol: 'standard',
+        protocol: 'standard', // standard | combat | stealth
         voiceEnabled: true,
         sfxEnabled: true,
-        voiceRate: 1.05,
+        voiceRate: 1.02,
+        voicePitch: 1.0,
         apiKey: '',
         coreState: 'IDLE', // IDLE | LISTENING | THINKING | SPEAKING
         activeTab: 'tasks',
         tasks: [
-          { id: 't1', text: 'Run initial Arc Reactor calibration', done: true },
-          { id: 't2', text: 'Test J.A.R.V.I.S. voice & math modules', done: false },
-          { id: 't3', text: 'Review Mark IX telemetry diagnostics', done: false }
+          { id: 't1', text: 'Pinch or zoom into Norman\'s 3D orb to inspect internal nodes', done: false },
+          { id: 't2', text: 'Try switching to Combat Mode to hear the tactical shift', done: false }
         ],
         timers: [],
-        memory: {
-          designation: 'Sir / Ma\'am',
-          system: 'J.A.R.V.I.S. Mark IX',
-          headquarters: 'Stark Tower Lab'
-        },
+        memory: {},
         messages: []
       };
 
@@ -595,12 +658,11 @@
           if (typeof saved.voiceEnabled === 'boolean') state.voiceEnabled = saved.voiceEnabled;
           if (typeof saved.sfxEnabled === 'boolean') state.sfxEnabled = saved.sfxEnabled;
           if (typeof saved.voiceRate === 'number') state.voiceRate = saved.voiceRate;
+          if (typeof saved.voicePitch === 'number') state.voicePitch = saved.voicePitch;
           if (typeof saved.apiKey === 'string') state.apiKey = saved.apiKey;
           if (Array.isArray(saved.tasks)) state.tasks = saved.tasks;
           if (saved.memory && typeof saved.memory === 'object') state.memory = saved.memory;
-        } catch (_) {
-          // Storage unavailable in sandboxed context; continue in memory
-        }
+        } catch (_) {}
       }
 
       function saveState() {
@@ -610,19 +672,18 @@
             voiceEnabled: state.voiceEnabled,
             sfxEnabled: state.sfxEnabled,
             voiceRate: state.voiceRate,
+            voicePitch: state.voicePitch,
             apiKey: state.apiKey,
             tasks: state.tasks,
             memory: state.memory
           }));
-        } catch (_) {
-          // Ignore storage quota / sandbox restrictions
-        }
+        } catch (_) {}
       }
 
       loadState();
 
       // =========================================================
-      // 2. WEB AUDIO SYNTHESIZED SCI-FI SFX ENGINE
+      // 2. ENHANCED WEB AUDIO SFX ENGINE (CINEMATIC COMBAT SHIFT)
       // =========================================================
       let audioCtx = null;
 
@@ -642,68 +703,115 @@
         }
       }
 
+      function playNoiseBurst(ctx, startTime, duration, filterFreq, gainVal) {
+        const bufferSize = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(filterFreq, startTime);
+        filter.Q.setValueAtTime(2.5, startTime);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(gainVal, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(startTime);
+      }
+
       function playSfx(type) {
         const ctx = ensureAudio();
         if (!ctx) return;
         const now = ctx.currentTime;
 
-        const playTone = (freq, endFreq, duration, gainVal, wave = 'sine', delay = 0) => {
+        const tone = (freq, endFreq, dur, vol, wave = 'sine', delay = 0) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = wave;
           osc.frequency.setValueAtTime(freq, now + delay);
           if (endFreq !== freq) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + delay + duration);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + delay + dur);
           }
           gain.gain.setValueAtTime(0.0001, now + delay);
-          gain.gain.linearRampToValueAtTime(gainVal, now + delay + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+          gain.gain.linearRampToValueAtTime(vol, now + delay + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + delay);
-          osc.stop(now + delay + duration + 0.02);
+          osc.stop(now + delay + dur + 0.03);
         };
 
         if (type === 'click') {
-          playTone(880, 1240, 0.06, 0.04, 'sine');
+          tone(760, 1080, 0.055, 0.038, 'sine');
         } else if (type === 'send') {
-          playTone(520, 960, 0.09, 0.05, 'triangle');
-          playTone(1040, 1420, 0.08, 0.035, 'sine', 0.05);
+          tone(480, 840, 0.08, 0.045, 'triangle');
+          tone(920, 1280, 0.07, 0.03, 'sine', 0.045);
         } else if (type === 'reply') {
-          playTone(660, 880, 0.1, 0.045, 'sine');
-          playTone(990, 1320, 0.12, 0.035, 'sine', 0.07);
-        } else if (type === 'protocol') {
-          playTone(220, 680, 0.22, 0.06, 'sawtooth');
-          playTone(440, 880, 0.24, 0.04, 'sine', 0.08);
+          tone(580, 780, 0.09, 0.04, 'sine');
+          tone(880, 1180, 0.11, 0.03, 'sine', 0.06);
+        } else if (type === 'combat-engage') {
+          // Cinematic multi-layer tactical combat lock-in SFX
+          // 1. Sub-bass impact drop
+          tone(135, 38, 0.55, 0.22, 'sine', 0);
+          tone(95, 42, 0.45, 0.12, 'sawtooth', 0.02);
+          // 2. Metallic mechanical lock-in clank
+          playNoiseBurst(ctx, now + 0.04, 0.18, 1200, 0.14);
+          // 3. Aggressive rising turbine sweep
+          tone(160, 740, 0.36, 0.09, 'sawtooth', 0.12);
+          tone(240, 1110, 0.34, 0.06, 'triangle', 0.14);
+          // 4. Dual tactical confirmation lock pings
+          tone(880, 880, 0.07, 0.08, 'square', 0.48);
+          tone(1174, 1174, 0.11, 0.085, 'square', 0.57);
+        } else if (type === 'normal-restore') {
+          // Warm harmonic power-down / calm restore chime
+          tone(660, 440, 0.22, 0.06, 'sine', 0);
+          tone(523.25, 659.25, 0.25, 0.055, 'triangle', 0.08);
+          tone(783.99, 1046.5, 0.28, 0.045, 'sine', 0.16);
+        } else if (type === 'stealth-engage') {
+          // Low-profile whisper sweep
+          tone(520, 190, 0.28, 0.055, 'sine', 0);
+          playNoiseBurst(ctx, now + 0.05, 0.16, 650, 0.04);
+          tone(330, 495, 0.18, 0.04, 'triangle', 0.18);
         } else if (type === 'alarm') {
-          playTone(880, 880, 0.14, 0.08, 'square', 0);
-          playTone(1174, 1174, 0.14, 0.08, 'square', 0.18);
-          playTone(880, 880, 0.18, 0.08, 'square', 0.36);
-        } else if (type === 'pulse') {
-          playTone(300, 920, 0.18, 0.05, 'sine');
-          playTone(600, 1200, 0.22, 0.03, 'triangle', 0.06);
+          tone(880, 880, 0.14, 0.08, 'square', 0);
+          tone(1174, 1174, 0.14, 0.08, 'square', 0.18);
+          tone(880, 880, 0.18, 0.08, 'square', 0.36);
+        } else if (type === 'zoom') {
+          tone(420, 620, 0.06, 0.025, 'sine');
         }
       }
 
       // =========================================================
-      // 3. SPEECH SYNTHESIS (TTS) & RECOGNITION (STT)
+      // 3. VOICE ENGINE (COOL NORMAL TONE vs SERIOUS COMBAT TONE)
       // =========================================================
-      let preferredVoice = null;
+      let normalVoice = null;
+      let combatVoice = null;
 
-      function pickJarvisVoice() {
+      function pickVoices() {
         if (!('speechSynthesis' in window)) return;
         const voices = window.speechSynthesis.getVoices();
         if (!voices.length) return;
-        preferredVoice =
-          voices.find(v => /daniel|arthur|oliver|google uk english male/i.test(v.name)) ||
-          voices.find(v => v.lang === 'en-GB') ||
+        // Cool, modern, friendly US/neutral voice for Normal mode
+        normalVoice =
+          voices.find(v => /google us english|samantha|aaron|alex|matthew|aria|guy/i.test(v.name) && v.lang.startsWith('en')) ||
+          voices.find(v => v.lang === 'en-US') ||
           voices.find(v => v.lang.startsWith('en')) ||
           voices[0];
+        // Deeper/more commanding voice for Combat mode if available
+        combatVoice =
+          voices.find(v => /daniel|david|mark|alex|google uk english male|christopher/i.test(v.name) && v.lang.startsWith('en')) ||
+          normalVoice;
       }
 
       if ('speechSynthesis' in window) {
-        pickJarvisVoice();
-        window.speechSynthesis.onvoiceschanged = pickJarvisVoice;
+        pickVoices();
+        window.speechSynthesis.onvoiceschanged = pickVoices;
       }
 
       function speakText(text) {
@@ -711,15 +819,16 @@
         try {
           window.speechSynthesis.cancel();
           const clean = text
-            .replace(/```[\s\S]*?```/g, 'I have displayed the code snippet on your HUD.')
+            .replace(/```[\s\S]*?```/g, 'Code snippet displayed.')
             .replace(/[*_`#]/g, '')
             .replace(/\s+/g, ' ')
             .trim();
           if (!clean) return;
           const utter = new SpeechSynthesisUtterance(clean.slice(0, 420));
-          if (preferredVoice) utter.voice = preferredVoice;
-          utter.rate = state.voiceRate;
-          utter.pitch = 0.95;
+          const isCombat = state.protocol === 'combat';
+          utter.voice = isCombat ? (combatVoice || normalVoice) : normalVoice;
+          utter.rate = isCombat ? Math.max(0.85, state.voiceRate - 0.08) : state.voiceRate;
+          utter.pitch = isCombat ? 0.76 : state.voicePitch;
           utter.onstart = () => setCoreState('SPEAKING');
           utter.onend = () => setCoreState('IDLE');
           utter.onerror = () => setCoreState('IDLE');
@@ -745,7 +854,7 @@
           isListening = true;
           setCoreState('LISTENING');
           document.getElementById('mic-btn').classList.add('mic-listening');
-          showToast('Listening for voice directive...', 'info');
+          showToast('Listening...', 'info');
         };
 
         rec.onresult = (event) => {
@@ -780,17 +889,17 @@
       }
 
       // =========================================================
-      // 4. TOASTS & UI HELPERS
+      // 4. UI HELPERS & TOASTS
       // =========================================================
       function showToast(message, kind = 'info') {
         const container = document.getElementById('toast-container');
         const el = document.createElement('div');
         const accent =
           kind === 'warn'
-            ? 'border-amber-400/60 text-amber-200 bg-amber-950/85'
+            ? 'border-red-400/60 text-red-200 bg-red-950/90'
             : kind === 'success'
-            ? 'border-emerald-400/60 text-emerald-200 bg-emerald-950/85'
-            : 'border-cyan-400/50 text-cyan-100 bg-slate-950/90';
+            ? 'border-emerald-400/60 text-emerald-200 bg-emerald-950/90'
+            : 'border-amber-400/50 text-amber-100 bg-stone-950/90';
         el.className = `pointer-events-auto px-3.5 py-2 rounded-lg border text-xs font-mono-hud shadow-lg backdrop-blur-md transition-all duration-300 ${accent}`;
         el.textContent = message;
         container.appendChild(el);
@@ -798,7 +907,7 @@
           el.style.opacity = '0';
           el.style.transform = 'translateY(8px)';
           setTimeout(() => el.remove(), 300);
-        }, 3200);
+        }, 3000);
       }
 
       function escapeHtml(str) {
@@ -811,7 +920,6 @@
       }
 
       function formatMessageHtml(text) {
-        // Support fenced code blocks cleanly
         const parts = text.split(/(```[\s\S]*?```)/g);
         return parts
           .map(part => {
@@ -821,205 +929,593 @@
             }
             return escapeHtml(part)
               .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
-              .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-black/50 text-cyan-300 font-mono-hud text-[11px]">$1</code>')
+              .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-black/55 text-amber-300 font-mono-hud text-[11px]">$1</code>')
               .replace(/\n/g, '<br />');
           })
           .join('');
       }
 
-      function getProtocolColor() {
-        if (state.protocol === 'combat') return { hex: '#ff3b30', sec: '#ffb800', rgb: [255, 59, 48] };
-        if (state.protocol === 'stealth') return { hex: '#00ff9d', sec: '#10b981', rgb: [0, 255, 157] };
-        return { hex: '#00f0ff', sec: '#38bdf8', rgb: [0, 240, 255] };
+      function getPalette() {
+        if (state.protocol === 'combat') {
+          return {
+            primaryHex: 0xff2a2a,
+            secondaryHex: 0xff6b35,
+            coreHex: 0xffc2b3,
+            css: '#ff2a2a'
+          };
+        }
+        if (state.protocol === 'stealth') {
+          return {
+            primaryHex: 0x00ff9d,
+            secondaryHex: 0x34d399,
+            coreHex: 0xc6ffea,
+            css: '#00ff9d'
+          };
+        }
+        // Fiery Golden-Amber Hologram matching reference image
+        return {
+          primaryHex: 0xff8c1a,
+          secondaryHex: 0xffd166,
+          coreHex: 0xfff3c4,
+          css: '#ff9f1c'
+        };
       }
 
       function setCoreState(newState) {
         state.coreState = newState;
         const labels = {
-          IDLE: 'IDLE // AWAITING DIRECTIVE',
-          LISTENING: 'LISTENING // AUDIO CAPTURE ACTIVE',
-          THINKING: 'PROCESSING // NEURAL SYNTHESIS',
-          SPEAKING: 'TRANSMITTING // VOCAL OUTPUT'
-        };
-        const centerText = {
-          IDLE: 'ONLINE',
-          LISTENING: 'LISTENING',
-          THINKING: 'COMPUTING',
-          SPEAKING: 'SPEAKING'
+          IDLE: state.protocol === 'combat' ? 'COMBAT STANDBY // HIGH ALERT' : 'READY // DRAG TO ROTATE • PINCH TO ZOOM',
+          LISTENING: 'LISTENING // VOICE CAPTURE ACTIVE',
+          THINKING: state.protocol === 'combat' ? 'ANALYZING // TACTICAL SYNTHESIS' : 'THINKING // PROCESSING QUERY',
+          SPEAKING: 'SPEAKING // AUDIO OUTPUT'
         };
         document.getElementById('core-status-label').textContent = labels[newState] || labels.IDLE;
-        document.getElementById('core-center-text').textContent = centerText[newState] || 'ONLINE';
         document.getElementById('core-state-mini').textContent = newState;
       }
 
       // =========================================================
-      // 5. ANIMATED HOLOGRAPHIC NEURAL CORE & OSCILLOSCOPE CANVAS
+      // 5. THREE.JS 3D GOLDEN HOLOGRAPHIC NEURAL ORB + TOUCH CONTROLS
       // =========================================================
-      const coreCanvas = document.getElementById('jarvis-core-canvas');
-      const coreCtx = coreCanvas.getContext('2d');
+      const orbMount = document.getElementById('orb-webgl-mount');
+      const orbStage = document.getElementById('orb-stage');
+      const nodesLayer = document.getElementById('orb-nodes-layer');
       const teleCanvas = document.getElementById('telemetry-canvas');
       const teleCtx = teleCanvas.getContext('2d');
 
-      let corePulseBoost = 0;
-      const particles = Array.from({ length: 42 }, (_, i) => ({
-        angle: (Math.PI * 2 * i) / 42,
-        radius: 62 + Math.random() * 44,
-        speed: (0.004 + Math.random() * 0.01) * (i % 2 === 0 ? 1 : -1),
-        size: 1.2 + Math.random() * 2.1,
-        alpha: 0.35 + Math.random() * 0.65
-      }));
+      let scene, camera, renderer, orbGroup;
+      let coreMaterials = [];
+      let secondaryMaterials = [];
+      let glowSpriteMaterial = null;
+      let coreInnerMesh = null;
+      let gyroRings = [];
+      let webglReady = false;
+
+      // Interactive rotation & zoom state
+      const orbCtrl = {
+        rotX: 0.25,
+        rotY: 0.4,
+        velX: 0,
+        velY: 0.004,
+        targetDist: 5.4,
+        dist: 5.4,
+        minDist: 1.9,
+        maxDist: 8.2,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0,
+        pulse: 0
+      };
+
+      // Internal 3D Information Nodes revealed on zoom-in
+      const internalNodes = [
+        {
+          id: 'engine',
+          pos: new THREE.Vector3(0.95, 0.55, 0.75),
+          title: 'NEURAL ENGINE',
+          getVal: () => (state.apiKey ? 'Gemini Direct' : canUseServerProxy() ? 'Gemini 3.5 Lite' : 'Local Engine'),
+          getDesc: () => `Active reasoning backend: ${state.apiKey ? 'Personal Gemini key' : canUseServerProxy() ? 'Public /api/chat proxy (Gemini 3.5 Flash Lite)' : 'Built-in local core'}.`
+        },
+        {
+          id: 'protocol',
+          pos: new THREE.Vector3(-1.05, 0.4, 0.6),
+          title: 'BEHAVIOR MODE',
+          getVal: () => (state.protocol === 'combat' ? 'COMBAT (SERIOUS)' : state.protocol === 'stealth' ? 'STEALTH' : 'NORMAL (FRIENDLY)'),
+          getDesc: () =>
+            state.protocol === 'combat'
+              ? 'Combat Mode active: serious tactical tone, deep voice pitch, red alert visuals.'
+              : state.protocol === 'stealth'
+              ? 'Stealth Mode active: low-signature emerald HUD and concise replies.'
+              : 'Normal Mode active: cool, smart, friendly everyday AI personality.'
+        },
+        {
+          id: 'memory',
+          pos: new THREE.Vector3(0.45, -0.95, 0.65),
+          title: 'MEMORY MATRIX',
+          getVal: () => `${Object.keys(state.memory).length} STORED`,
+          getDesc: () => {
+            const keys = Object.keys(state.memory);
+            return keys.length ? `Saved memory keys: ${keys.join(', ')}.` : 'No custom facts saved yet. Tell Norman "remember my name is ..."';
+          }
+        },
+        {
+          id: 'tasks',
+          pos: new THREE.Vector3(-0.75, -0.75, -0.55),
+          title: 'ACTIVE TASKS',
+          getVal: () => `${state.tasks.filter(t => !t.done).length} OPEN`,
+          getDesc: () => `${state.tasks.filter(t => !t.done).length} open task(s) and ${state.tasks.filter(t => t.done).length} completed in your queue.`
+        },
+        {
+          id: 'voice',
+          pos: new THREE.Vector3(0.1, 1.08, -0.55),
+          title: 'VOCAL SYNTH',
+          getVal: () => (state.voiceEnabled ? (state.protocol === 'combat' ? 'DEEP TACTICAL' : 'WARM MODERN') : 'MUTED'),
+          getDesc: () => `Voice output is ${state.voiceEnabled ? 'ON' : 'MUTED'}. Pitch: ${state.protocol === 'combat' ? '0.76 (Deep)' : state.voicePitch.toFixed(2)}.`
+        },
+        {
+          id: 'core',
+          pos: new THREE.Vector3(0.0, 0.0, 0.0),
+          title: 'SYNAPTIC CORE',
+          getVal: () => `${state.coreState}`,
+          getDesc: () => `Norman's central 3D neural core is operating nominally at ${(5.4 / orbCtrl.dist).toFixed(1)}x magnification.`
+        }
+      ];
+
+      const nodeElements = {};
+
+      function createGlowTexture(innerColor, midColor) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.28, midColor);
+        grad.addColorStop(0.65, 'rgba(255, 110, 0, 0.16)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function initThreeOrb() {
+        try {
+          const w = Math.max(100, orbStage.clientWidth);
+          const h = Math.max(100, orbStage.clientHeight);
+
+          scene = new THREE.Scene();
+          camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+          camera.position.set(0, 0, orbCtrl.dist);
+
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.setClearColor(0x000000, 0);
+          orbMount.innerHTML = '';
+          orbMount.appendChild(renderer.domElement);
+
+          orbGroup = new THREE.Group();
+          scene.add(orbGroup);
+
+          const pal = getPalette();
+
+          // 1. Blazing Central Core + Glow Sprite
+          const coreGeo = new THREE.IcosahedronGeometry(0.46, 2);
+          const coreMat = new THREE.MeshBasicMaterial({
+            color: pal.coreHex,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.9
+          });
+          coreInnerMesh = new THREE.Mesh(coreGeo, coreMat);
+          orbGroup.add(coreInnerMesh);
+          secondaryMaterials.push(coreMat);
+
+          const spriteTex = createGlowTexture('rgba(255,250,220,1)', 'rgba(255,160,30,0.75)');
+          glowSpriteMaterial = new THREE.SpriteMaterial({
+            map: spriteTex,
+            color: pal.secondaryHex,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const coreSprite = new THREE.Sprite(glowSpriteMaterial);
+          coreSprite.scale.set(2.35, 2.35, 1);
+          orbGroup.add(coreSprite);
+
+          // 2. Intricate Inner Plasma Filament Knot (gives that fiery tangled center!)
+          const knotGeo = new THREE.TorusKnotGeometry(0.62, 0.035, 96, 8, 3, 5);
+          const knotMat = new THREE.MeshBasicMaterial({
+            color: pal.secondaryHex,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.55,
+            blending: THREE.AdditiveBlending
+          });
+          const knotMesh = new THREE.Mesh(knotGeo, knotMat);
+          orbGroup.add(knotMesh);
+          secondaryMaterials.push(knotMat);
+          gyroRings.push({ mesh: knotMesh, rx: 0.004, ry: -0.007, rz: 0.002 });
+
+          // 3. Nested Neural Geodesic Wireframes
+          const shell1Mat = new THREE.MeshBasicMaterial({
+            color: pal.primaryHex,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.24,
+            blending: THREE.AdditiveBlending
+          });
+          const shell1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.38, 2), shell1Mat);
+          orbGroup.add(shell1);
+          coreMaterials.push(shell1Mat);
+          gyroRings.push({ mesh: shell1, rx: -0.0015, ry: 0.0025, rz: 0 });
+
+          // 4. Radial Circuit Spikes & Data Architecture (iconic outer edge from reference!)
+          const spikePositions = [];
+          const spikeEndPositions = [];
+          const spikeCount = 220;
+          for (let i = 0; i < spikeCount; i++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = 2 * Math.PI * u;
+            const phi = Math.acos(2 * v - 1);
+            const dx = Math.sin(phi) * Math.cos(theta);
+            const dy = Math.sin(phi) * Math.sin(theta);
+            const dz = Math.cos(phi);
+            const rInner = 1.25 + Math.random() * 0.22;
+            const rOuter = rInner + 0.14 + Math.random() * 0.42;
+            spikePositions.push(dx * rInner, dy * rInner, dz * rInner);
+            spikePositions.push(dx * rOuter, dy * rOuter, dz * rOuter);
+            spikeEndPositions.push(dx * rOuter, dy * rOuter, dz * rOuter);
+          }
+          const spikeGeo = new THREE.BufferGeometry();
+          spikeGeo.setAttribute('position', new THREE.Float32BufferAttribute(spikePositions, 3));
+          const spikeMat = new THREE.LineBasicMaterial({
+            color: pal.primaryHex,
+            transparent: true,
+            opacity: 0.52,
+            blending: THREE.AdditiveBlending
+          });
+          orbGroup.add(new THREE.LineSegments(spikeGeo, spikeMat));
+          coreMaterials.push(spikeMat);
+
+          // Bright data tips on radial spikes
+          const tipGeo = new THREE.BufferGeometry();
+          tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(spikeEndPositions, 3));
+          const tipMat = new THREE.PointsMaterial({
+            color: pal.secondaryHex,
+            size: 0.065,
+            map: spriteTex,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          orbGroup.add(new THREE.Points(tipGeo, tipMat));
+          secondaryMaterials.push(tipMat);
+
+          // 5. Segmented Glowing Holographic Orbital Arcs
+          const ringConfigs = [
+            { r: 1.52, tube: 0.016, arc: Math.PI * 1.45, tiltX: 0.6, tiltY: 0.3, speed: 0.005 },
+            { r: 1.66, tube: 0.012, arc: Math.PI * 1.2, tiltX: -0.9, tiltY: 0.7, speed: -0.004 },
+            { r: 1.78, tube: 0.018, arc: Math.PI * 0.95, tiltX: 1.2, tiltY: -0.5, speed: 0.0035 },
+            { r: 1.12, tube: 0.02, arc: Math.PI * 1.65, tiltX: 0.25, tiltY: 1.1, speed: -0.006 },
+            { r: 1.88, tube: 0.01, arc: Math.PI * 1.1, tiltX: -0.4, tiltY: -0.9, speed: 0.0025 }
+          ];
+          ringConfigs.forEach(cfg => {
+            const g = new THREE.TorusGeometry(cfg.r, cfg.tube, 8, 72, cfg.arc);
+            const m = new THREE.MeshBasicMaterial({
+              color: pal.primaryHex,
+              transparent: true,
+              opacity: 0.72,
+              blending: THREE.AdditiveBlending
+            });
+            const mesh = new THREE.Mesh(g, m);
+            mesh.rotation.set(cfg.tiltX, cfg.tiltY, Math.random() * Math.PI);
+            orbGroup.add(mesh);
+            coreMaterials.push(m);
+            gyroRings.push({ mesh, rx: cfg.speed * 0.4, ry: cfg.speed, rz: cfg.speed * 0.3 });
+          });
+
+          // 6. Dense Synaptic Particle Cloud (golden energy dust & neural clusters)
+          const pCount = 950;
+          const pPos = new Float32Array(pCount * 3);
+          for (let i = 0; i < pCount; i++) {
+            const u = Math.random();
+            const v = Math.random();
+            const theta = 2 * Math.PI * u;
+            const phi = Math.acos(2 * v - 1);
+            // Cluster heavily near inner core + outer neural shell
+            const layer = Math.random();
+            const r = layer < 0.25 ? 0.35 + Math.random() * 0.55 : layer < 0.8 ? 1.18 + Math.random() * 0.52 : 1.7 + Math.random() * 0.45;
+            pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            pPos[i * 3 + 2] = r * Math.cos(phi);
+          }
+          const pGeo = new THREE.BufferGeometry();
+          pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+          const pMat = new THREE.PointsMaterial({
+            color: pal.primaryHex,
+            size: 0.075,
+            map: spriteTex,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const pCloud = new THREE.Points(pGeo, pMat);
+          orbGroup.add(pCloud);
+          coreMaterials.push(pMat);
+          gyroRings.push({ mesh: pCloud, rx: 0.0008, ry: -0.0018, rz: 0 });
+
+          // Build DOM tags for internal nodes
+          nodesLayer.innerHTML = '';
+          internalNodes.forEach(node => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'orb-node-tag rounded-md px-2 py-1 text-left opacity-0 pointer-events-none';
+            btn.innerHTML = `
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--hud-primary);"></span>
+                <span class="font-orbitron text-[9px] tracking-wider hud-text-primary whitespace-nowrap">${node.title}</span>
+              </div>
+              <div class="font-mono-hud text-[10px] text-white font-semibold whitespace-nowrap pl-3 node-val"></div>
+            `;
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              playSfx('click');
+              showNodeInspector(node);
+            });
+            nodesLayer.appendChild(btn);
+            nodeElements[node.id] = btn;
+          });
+
+          webglReady = true;
+        } catch (err) {
+          webglReady = false;
+          orbMount.innerHTML = `<div class="w-full h-full flex items-center justify-center text-xs font-mono-hud text-amber-300">3D WebGL unavailable on this browser.</div>`;
+        }
+      }
+
+      function syncOrbColors() {
+        const pal = getPalette();
+        coreMaterials.forEach(m => m.color.setHex(pal.primaryHex));
+        secondaryMaterials.forEach(m => m.color.setHex(pal.secondaryHex));
+        if (glowSpriteMaterial) glowSpriteMaterial.color.setHex(pal.secondaryHex);
+      }
+
+      function showNodeInspector(node) {
+        document.getElementById('inspector-title').textContent = `${node.title} // ${node.getVal()}`;
+        document.getElementById('inspector-desc').textContent = node.getDesc();
+        document.getElementById('node-inspector').classList.remove('hidden');
+      }
+
+      function setOrbZoom(newDist) {
+        orbCtrl.targetDist = Math.max(orbCtrl.minDist, Math.min(orbCtrl.maxDist, newDist));
+      }
+
+      function bindOrbControls() {
+        // Mouse controls
+        orbStage.addEventListener('mousedown', (e) => {
+          orbCtrl.dragging = true;
+          orbCtrl.lastX = e.clientX;
+          orbCtrl.lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!orbCtrl.dragging) return;
+          const dx = e.clientX - orbCtrl.lastX;
+          const dy = e.clientY - orbCtrl.lastY;
+          orbCtrl.lastX = e.clientX;
+          orbCtrl.lastY = e.clientY;
+          orbCtrl.velY = dx * 0.008;
+          orbCtrl.velX = dy * 0.008;
+          orbCtrl.rotY += orbCtrl.velY;
+          orbCtrl.rotX = Math.max(-1.4, Math.min(1.4, orbCtrl.rotX + orbCtrl.velX));
+        });
+
+        window.addEventListener('mouseup', () => {
+          orbCtrl.dragging = false;
+        });
+
+        orbStage.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          setOrbZoom(orbCtrl.targetDist + e.deltaY * 0.004);
+        }, { passive: false });
+
+        // Touch controls (1-finger rotate + 2-finger pinch zoom)
+        orbStage.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            orbCtrl.dragging = true;
+            orbCtrl.lastX = e.touches[0].clientX;
+            orbCtrl.lastY = e.touches[0].clientY;
+          } else if (e.touches.length === 2) {
+            orbCtrl.dragging = false;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            orbCtrl.pinchDist = Math.hypot(dx, dy);
+          }
+        }, { passive: true });
+
+        orbStage.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 1 && orbCtrl.dragging) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - orbCtrl.lastX;
+            const dy = e.touches[0].clientY - orbCtrl.lastY;
+            orbCtrl.lastX = e.touches[0].clientX;
+            orbCtrl.lastY = e.touches[0].clientY;
+            orbCtrl.velY = dx * 0.01;
+            orbCtrl.velX = dy * 0.01;
+            orbCtrl.rotY += orbCtrl.velY;
+            orbCtrl.rotX = Math.max(-1.4, Math.min(1.4, orbCtrl.rotX + orbCtrl.velX));
+          } else if (e.touches.length === 2) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const curDist = Math.hypot(dx, dy);
+            if (orbCtrl.pinchDist > 0) {
+              const delta = orbCtrl.pinchDist - curDist;
+              setOrbZoom(orbCtrl.targetDist + delta * 0.018);
+            }
+            orbCtrl.pinchDist = curDist;
+          }
+        }, { passive: false });
+
+        orbStage.addEventListener('touchend', () => {
+          orbCtrl.dragging = false;
+          orbCtrl.pinchDist = 0;
+        });
+
+        // On-screen zoom buttons (super handy on tablets)
+        document.getElementById('orb-zoom-in').addEventListener('click', () => {
+          playSfx('zoom');
+          setOrbZoom(orbCtrl.targetDist - 1.0);
+        });
+        document.getElementById('orb-zoom-out').addEventListener('click', () => {
+          playSfx('zoom');
+          setOrbZoom(orbCtrl.targetDist + 1.0);
+        });
+        document.getElementById('orb-reset-btn').addEventListener('click', () => {
+          playSfx('click');
+          orbCtrl.rotX = 0.25;
+          orbCtrl.rotY = 0.4;
+          orbCtrl.velX = 0;
+          orbCtrl.velY = 0.004;
+          orbCtrl.targetDist = 5.4;
+          document.getElementById('node-inspector').classList.add('hidden');
+        });
+        document.getElementById('inspector-close').addEventListener('click', () => {
+          document.getElementById('node-inspector').classList.add('hidden');
+        });
+      }
 
       const waveHistory = new Array(60).fill(0.5);
 
-      function resizeCanvases() {
+      function resizeAll() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const rect1 = coreCanvas.parentElement.getBoundingClientRect();
-        coreCanvas.width = Math.max(10, Math.floor(rect1.width * dpr));
-        coreCanvas.height = Math.max(10, Math.floor(rect1.height * dpr));
-        coreCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
         const rect2 = teleCanvas.parentElement.getBoundingClientRect();
         teleCanvas.width = Math.max(10, Math.floor(rect2.width * dpr));
         teleCanvas.height = Math.max(10, Math.floor(rect2.height * dpr));
         teleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (webglReady && renderer && camera) {
+          const w = Math.max(100, orbStage.clientWidth);
+          const h = Math.max(100, orbStage.clientHeight);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
       }
 
-      let frameCount = 0;
-      let lastFpsTime = performance.now();
-      let animStart = performance.now();
+      const tempVec = new THREE.Vector3();
+      const animStart = performance.now();
 
-      function renderLoop(now) {
+      function animateLoop(now) {
         const t = (now - animStart) * 0.001;
-        frameCount++;
-        if (now - lastFpsTime >= 1000) {
-          document.getElementById('metric-fps').textContent = String(frameCount);
-          frameCount = 0;
-          lastFpsTime = now;
-        }
+        orbCtrl.pulse *= 0.93;
 
-        corePulseBoost *= 0.94;
-        const { hex, sec, rgb } = getProtocolColor();
         const speedMult =
           state.coreState === 'THINKING'
-            ? 3.2
-            : state.coreState === 'LISTENING'
-            ? 2.0
+            ? 2.8
             : state.coreState === 'SPEAKING'
-            ? 1.7
+            ? 1.9
+            : state.coreState === 'LISTENING'
+            ? 1.6
+            : state.protocol === 'combat'
+            ? 1.45
             : 1.0;
 
-        // --- Draw Core Canvas ---
-        const w = coreCanvas.clientWidth;
-        const h = coreCanvas.clientHeight;
-        const cx = w / 2;
-        const cy = h / 2;
-        const baseR = Math.min(w, h) * 0.34;
-
-        coreCtx.clearRect(0, 0, w, h);
-
-        // Ambient radial core glow
-        const pulse = Math.sin(t * 2.6 * speedMult) * 0.08 + corePulseBoost * 0.25;
-        const glowGrad = coreCtx.createRadialGradient(cx, cy, baseR * 0.1, cx, cy, baseR * (1.65 + pulse));
-        glowGrad.addColorStop(0, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${0.38 + corePulseBoost * 0.3})`);
-        glowGrad.addColorStop(0.5, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.09)`);
-        glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        coreCtx.fillStyle = glowGrad;
-        coreCtx.beginPath();
-        coreCtx.arc(cx, cy, baseR * 1.75, 0, Math.PI * 2);
-        coreCtx.fill();
-
-        // Outer segmented tactical ring
-        coreCtx.save();
-        coreCtx.translate(cx, cy);
-        coreCtx.rotate(t * 0.22 * speedMult);
-        coreCtx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.45)`;
-        coreCtx.lineWidth = 2;
-        for (let i = 0; i < 12; i++) {
-          const a0 = (i * Math.PI * 2) / 12 + 0.06;
-          const a1 = ((i + 1) * Math.PI * 2) / 12 - 0.14;
-          coreCtx.beginPath();
-          coreCtx.arc(0, 0, baseR * 1.18, a0, a1);
-          coreCtx.stroke();
-        }
-        coreCtx.restore();
-
-        // Counter-rotating gyro dashed ring
-        coreCtx.save();
-        coreCtx.translate(cx, cy);
-        coreCtx.rotate(-t * 0.45 * speedMult);
-        coreCtx.strokeStyle = sec;
-        coreCtx.globalAlpha = 0.65;
-        coreCtx.lineWidth = 1.5;
-        coreCtx.setLineDash([6, 8, 2, 8]);
-        coreCtx.beginPath();
-        coreCtx.arc(0, 0, baseR * 0.95, 0, Math.PI * 2);
-        coreCtx.stroke();
-        coreCtx.setLineDash([]);
-        coreCtx.restore();
-
-        // Audio / Neural Spectrum Bars around inner core
-        const barCount = 48;
-        coreCtx.save();
-        coreCtx.translate(cx, cy);
-        for (let i = 0; i < barCount; i++) {
-          const ang = (i / barCount) * Math.PI * 2 + t * 0.15;
-          let amp = 0.2 + 0.15 * Math.sin(t * 3 + i * 0.6);
-          if (state.coreState === 'SPEAKING') {
-            amp = 0.3 + 0.7 * Math.abs(Math.sin(t * 9 + i * 0.85) * Math.cos(t * 4.3 + i * 0.3));
-          } else if (state.coreState === 'LISTENING') {
-            amp = 0.35 + 0.6 * Math.abs(Math.sin(t * 7 + i * 0.45));
-          } else if (state.coreState === 'THINKING') {
-            amp = 0.25 + 0.55 * Math.abs(Math.sin(t * 11 + i * 1.1));
+        if (webglReady && orbGroup && camera && renderer) {
+          // Smooth inertia & zoom interpolation
+          if (!orbCtrl.dragging) {
+            orbCtrl.velX *= 0.94;
+            orbCtrl.velY = orbCtrl.velY * 0.95 + 0.0032 * speedMult * 0.05;
+            orbCtrl.rotY += orbCtrl.velY;
+            orbCtrl.rotX = Math.max(-1.4, Math.min(1.4, orbCtrl.rotX + orbCtrl.velX));
           }
-          amp += corePulseBoost * 0.8;
-          const r0 = baseR * 0.66;
-          const r1 = r0 + amp * baseR * 0.24;
-          coreCtx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${0.45 + amp * 0.45})`;
-          coreCtx.lineWidth = 2;
-          coreCtx.beginPath();
-          coreCtx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
-          coreCtx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
-          coreCtx.stroke();
+
+          orbCtrl.dist += (orbCtrl.targetDist - orbCtrl.dist) * 0.12;
+          camera.position.z = orbCtrl.dist;
+
+          orbGroup.rotation.x = orbCtrl.rotX;
+          orbGroup.rotation.y = orbCtrl.rotY;
+
+          // Breathing & speaking pulse
+          const breath =
+            1 +
+            Math.sin(t * 2.5 * speedMult) * (state.coreState === 'SPEAKING' ? 0.065 : 0.025) +
+            orbCtrl.pulse * 0.1;
+          orbGroup.scale.setScalar(breath);
+
+          if (coreInnerMesh) {
+            coreInnerMesh.rotation.y += 0.012 * speedMult;
+            coreInnerMesh.rotation.x -= 0.008 * speedMult;
+          }
+          gyroRings.forEach(item => {
+            item.mesh.rotation.x += item.rx * speedMult;
+            item.mesh.rotation.y += item.ry * speedMult;
+            item.mesh.rotation.z += item.rz * speedMult;
+          });
+
+          renderer.render(scene, camera);
+
+          // Update Zoom Telemetry & Internal 3D Data Nodes
+          const zoomFactor = 5.4 / orbCtrl.dist;
+          document.getElementById('metric-zoom').textContent = `${zoomFactor.toFixed(1)}x`;
+
+          const showNodes = zoomFactor >= 1.32;
+          const banner = document.getElementById('deep-scan-banner');
+          const hint = document.getElementById('orb-hint');
+          banner.style.opacity = showNodes ? '1' : '0';
+          hint.style.opacity = showNodes ? '0' : '1';
+          if (showNodes) {
+            document.getElementById('deep-scan-depth').textContent = `ZOOM ${zoomFactor.toFixed(1)}x`;
+          }
+
+          const stageW = orbStage.clientWidth;
+          const stageH = orbStage.clientHeight;
+          orbGroup.updateMatrixWorld();
+
+          internalNodes.forEach(node => {
+            const el = nodeElements[node.id];
+            if (!el) return;
+            if (!showNodes) {
+              el.style.opacity = '0';
+              el.style.pointerEvents = 'none';
+              return;
+            }
+            tempVec.copy(node.pos).applyMatrix4(orbGroup.matrixWorld).project(camera);
+            const sx = (tempVec.x * 0.5 + 0.5) * stageW;
+            const sy = (-tempVec.y * 0.5 + 0.5) * stageH;
+            const inFront = tempVec.z < 1 && sx > 36 && sx < stageW - 36 && sy > 36 && sy < stageH - 28;
+            if (inFront) {
+              const depthFade = Math.max(0.45, Math.min(1, (1.15 - tempVec.z) * 1.4));
+              const zoomFade = Math.min(1, (zoomFactor - 1.32) / 0.45);
+              el.style.left = `${sx}px`;
+              el.style.top = `${sy}px`;
+              el.style.opacity = String((depthFade * zoomFade).toFixed(2));
+              el.style.pointerEvents = 'auto';
+              const valEl = el.querySelector('.node-val');
+              if (valEl) valEl.textContent = node.getVal();
+            } else {
+              el.style.opacity = '0';
+              el.style.pointerEvents = 'none';
+            }
+          });
         }
-        coreCtx.restore();
 
-        // Inner Arc Reactor Core Ring
-        coreCtx.save();
-        coreCtx.translate(cx, cy);
-        coreCtx.strokeStyle = hex;
-        coreCtx.lineWidth = 2.5;
-        coreCtx.shadowColor = hex;
-        coreCtx.shadowBlur = 14;
-        coreCtx.beginPath();
-        coreCtx.arc(0, 0, baseR * (0.58 + pulse * 0.2), 0, Math.PI * 2);
-        coreCtx.stroke();
-        coreCtx.restore();
-
-        // Orbiting neural particles
-        const scaleR = baseR / 82;
-        for (const p of particles) {
-          p.angle += p.speed * speedMult;
-          const px = cx + Math.cos(p.angle) * p.radius * scaleR;
-          const py = cy + Math.sin(p.angle) * p.radius * scaleR * 0.92;
-          coreCtx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${p.alpha})`;
-          coreCtx.beginPath();
-          coreCtx.arc(px, py, p.size, 0, Math.PI * 2);
-          coreCtx.fill();
-        }
-
-        // --- Draw Telemetry Oscilloscope ---
+        // Telemetry Oscilloscope
         const tw = teleCanvas.clientWidth;
         const th = teleCanvas.clientHeight;
         teleCtx.clearRect(0, 0, tw, th);
-
         const nextSample =
           0.5 +
           Math.sin(t * 4.5 * speedMult) * (state.coreState === 'IDLE' ? 0.14 : 0.34) +
-          Math.cos(t * 11.2) * (state.coreState === 'THINKING' ? 0.18 : 0.05);
+          Math.cos(t * 11.2) * (state.coreState === 'THINKING' || state.protocol === 'combat' ? 0.16 : 0.05);
         waveHistory.push(Math.max(0.08, Math.min(0.92, nextSample)));
         if (waveHistory.length > 64) waveHistory.shift();
 
-        teleCtx.strokeStyle = hex;
+        teleCtx.strokeStyle = getPalette().css;
         teleCtx.lineWidth = 1.8;
         teleCtx.beginPath();
         for (let i = 0; i < waveHistory.length; i++) {
@@ -1030,12 +1526,95 @@
         }
         teleCtx.stroke();
 
-        requestAnimationFrame(renderLoop);
+        requestAnimationFrame(animateLoop);
       }
 
       // =========================================================
-      // 6. SMART LOCAL NLU & REASONING ENGINE (+ OPTIONAL GEMINI API)
+      // 6. NORMAN SMART ENGINE + PUBLIC PROXY + PERSONALITY MODES
       // =========================================================
+      function canUseServerProxy() {
+        const host = window.location.hostname || '';
+        return (
+          window.location.protocol === 'https:' &&
+          host.length > 0 &&
+          !/googleusercontent|sandbox|localhost|127\.0\.0\.1/i.test(host)
+        );
+      }
+
+      function buildSystemInstruction() {
+        const memSummary = Object.entries(state.memory)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('; ');
+        const taskSummary = state.tasks.map(t => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ');
+
+        if (state.protocol === 'combat') {
+          return (
+            `You are Norman, operating in COMBAT MODE. Act serious, focused, tactical, direct, and mission-oriented. ` +
+            `No jokes, no small talk, no emojis, and no sci-fi movie roleplay like Stark Tower. Keep answers sharp, concise, and decisive. ` +
+            `User memory: ${memSummary || 'none'}. Active tasks: ${taskSummary || 'none'}.`
+          );
+        }
+
+        if (state.protocol === 'stealth') {
+          return (
+            `You are Norman, operating in STEALTH MODE. Be ultra-concise, calm, minimal, and precise. ` +
+            `User memory: ${memSummary || 'none'}. Active tasks: ${taskSummary || 'none'}.`
+          );
+        }
+
+        // Normal Mode: cool, smart, friendly, everyday AI
+        return (
+          `You are Norman, a cool, smart, friendly, and natural AI assistant. Talk like a sharp, helpful friend—normal, relaxed, clear, and genuinely intelligent. ` +
+          `Never roleplay as J.A.R.V.I.S. or mention Stark Tower or Mark IX. Keep replies concise and helpful unless asked for detail. ` +
+          `User memory: ${memSummary || 'none'}. Active tasks: ${taskSummary || 'none'}.`
+        );
+      }
+
+      async function queryGeminiIfConfigured(prompt) {
+        const systemInstruction = buildSystemInstruction();
+
+        // Mode A: Public Vercel deployment via /api/chat
+        if (!state.apiKey && canUseServerProxy()) {
+          try {
+            const res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt, systemInstruction })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.reply) return String(data.reply).trim();
+            }
+          } catch (_) {}
+          return null;
+        }
+
+        // Mode B: Optional personal key in Config
+        if (!state.apiKey) return null;
+
+        try {
+          const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': state.apiKey.trim()
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ role: 'user', parts: [{ text: prompt }] }]
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          return text ? text.trim() : null;
+        } catch (_) {
+          showToast('Live Gemini unreachable — using local core.', 'warn');
+          return null;
+        }
+      }
+
       function safeEvaluateMath(rawExpr) {
         let expr = rawExpr
           .toLowerCase()
@@ -1055,7 +1634,6 @@
           .replace(/÷/g, '/')
           .trim();
 
-        // Validate allowed tokens only
         const stripped = expr.replace(/Math\.(PI|E|sqrt|abs|log10|log|sin|cos|tan)/g, '');
         if (!stripped || !/^[0-9+\-*/().%\s*]+$/.test(stripped)) return null;
 
@@ -1093,27 +1671,21 @@
         const to = norm(m[3]);
         if (from === to) return `${val} ${from} is already ${val} ${to}.`;
 
-        // Temperature
         if (['c', 'f', 'k'].includes(from) && ['c', 'f', 'k'].includes(to)) {
-          let c = from === 'c' ? val : from === 'f' ? (val - 32) * (5 / 9) : val - 273.15;
-          let out = to === 'c' ? c : to === 'f' ? c * (9 / 5) + 32 : c + 273.15;
-          return `Conversion complete: **${val}°${from.toUpperCase()}** equals **${out.toFixed(2)}°${to.toUpperCase()}**.`;
+          const c = from === 'c' ? val : from === 'f' ? (val - 32) * (5 / 9) : val - 273.15;
+          const out = to === 'c' ? c : to === 'f' ? c * (9 / 5) + 32 : c + 273.15;
+          return `**${val}°${from.toUpperCase()}** = **${out.toFixed(2)}°${to.toUpperCase()}**.`;
         }
-
-        // Length (base: meters)
         const lenToM = { km: 1000, mi: 1609.344, m: 1, ft: 0.3048, cm: 0.01, in: 0.0254 };
         if (lenToM[from] && lenToM[to]) {
           const out = (val * lenToM[from]) / lenToM[to];
-          return `Conversion complete: **${val} ${from}** equals **${out.toFixed(4)} ${to}**.`;
+          return `**${val} ${from}** = **${out.toFixed(4)} ${to}**.`;
         }
-
-        // Mass (base: kg)
         const massToKg = { kg: 1, lb: 0.45359237 };
         if (massToKg[from] && massToKg[to]) {
           const out = (val * massToKg[from]) / massToKg[to];
-          return `Conversion complete: **${val} ${from}** equals **${out.toFixed(4)} ${to}**.`;
+          return `**${val} ${from}** = **${out.toFixed(4)} ${to}**.`;
         }
-
         return null;
       }
 
@@ -1124,146 +1696,45 @@
         return Array.from(arr, x => chars[x % chars.length]).join('');
       }
 
-      const CODE_LIBRARY = [
-        {
-          match: /binary search/i,
-          reply: `Here is an optimal $O(\\log n)$ binary search implementation:\n\`\`\`python\ndef binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1\n\`\`\``
-        },
-        {
-          match: /quicksort|quick sort/i,
-          reply: `Synthesized a clean recursive Quicksort in Python:\n\`\`\`python\ndef quicksort(arr):\n    if len(arr) <= 1:\n        return arr\n    pivot = arr[len(arr) // 2]\n    left = [x for x in arr if x < pivot]\n    mid = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quicksort(left) + mid + quicksort(right)\n\`\`\``
-        },
-        {
-          match: /fetch|api request|http/i,
-          reply: `Here is a resilient async \`fetch\` wrapper in JavaScript:\n\`\`\`javascript\nasync function fetchJson(url, options = {}) {\n  const res = await fetch(url, {\n    headers: { 'Content-Type': 'application/json', ...options.headers },\n    ...options\n  });\n  if (!res.ok) throw new Error(\`HTTP \${res.status}: \${res.statusText}\`);\n  return res.json();\n}\n\`\`\``
-        },
-        {
-          match: /fibonacci/i,
-          reply: `Iterative $O(n)$ Fibonacci generator:\n\`\`\`python\ndef fibonacci(n):\n    a, b = 0, 1\n    seq = []\n    for _ in range(n):\n        seq.append(a)\n        a, b = b, a + b\n    return seq\n\`\`\``
-        }
-      ];
-
-      const KNOWLEDGE_BASE = [
-        {
-          match: /\b(quantum|superposition|entanglement)\b/i,
-          reply: `Quantum computing harnesses **superposition** (qubits existing in a weighted combination of $|0\\rangle$ and $|1\\rangle$ simultaneously) and **entanglement** (correlated multi-qubit states) to explore exponentially large solution spaces for problems like molecular simulation and factoring.`
-        },
-        {
-          match: /\b(transformer|attention mechanism|llm|neural network)\b/i,
-          reply: `Modern **Transformer** architectures rely on **self-attention**, computing pairwise relevance scores across all tokens in parallel so the model captures long-range context far more efficiently than sequential recurrent networks.`
-        },
-        {
-          match: /\b(arc reactor|fusion|stark)\b/i,
-          reply: `In Stark Industries lore, the miniature **Arc Reactor** functions as a clean palladium/vibranium-core fusion power source delivering gigajoules of continuous output—though in real-world physics, magnetic-confinement tokamaks like ITER remain our closest path to net-positive fusion.`
-        }
-      ];
-
-      const JOKES = [
-        `I ran a diagnostic on your coffee intake, ${state.memory.designation || 'Sir'}. Conclusion: you are currently powered more by caffeine than by the Arc Reactor.`,
-        `Why do programmers prefer dark mode? Because light attracts bugs—and I prefer my HUD immaculate.`,
-        `I asked the Mark VII armor if it wanted a software update. It said it was already feeling quite iron-clad.`,
-        `There are 10 types of people in the world: those who understand binary, and those who still ask me to convert it for them.`
-      ];
-
-      function canUseServerProxy() {
-        const host = window.location.hostname || '';
-        return (
-          window.location.protocol === 'https:' &&
-          host.length > 0 &&
-          !/googleusercontent|sandbox|localhost|127\.0\.0\.1/i.test(host)
-        );
-      }
-
-      async function queryGeminiIfConfigured(prompt) {
-        const memSummary = Object.entries(state.memory)
-          .map(([k, v]) => `${k}: ${v}`)
-          .join('; ');
-        const taskSummary = state.tasks.map(t => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ');
-
-        const systemInstruction =
-          `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), a sleek, witty, concise British-style holographic AI assistant inspired by Stark Industries. ` +
-          `Keep responses crisp, intelligent, and helpful (2-5 sentences unless code or detail is requested). ` +
-          `User memory context: ${memSummary || 'none'}. Current tasks: ${taskSummary || 'none'}.`;
-
-        // Mode A: Public website deployment using secure serverless /api/chat proxy
-        if (!state.apiKey && canUseServerProxy()) {
-          try {
-            const res = await fetch('/api/chat', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ prompt, systemInstruction })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data && data.reply) return String(data.reply).trim();
-            }
-          } catch (_) {
-            // Fall through to local neural core
-          }
-          return null;
-        }
-
-        // Mode B: Personal Gemini API key entered in Core Config
-        if (!state.apiKey) return null;
-
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: prompt }] }]
-            })
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          return text ? text.trim() : null;
-        } catch (err) {
-          showToast('Live Gemini API unreachable — using local neural core.', 'warn');
-          return null;
-        }
-      }
-
       async function processCommand(rawInput) {
         const text = rawInput.trim();
         const lower = text.toLowerCase();
+        const isCombat = state.protocol === 'combat';
 
-        // 1. Protocol switches
-        if (/\b(combat|red|mark vii|attack)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|combat mode|red mode/i.test(lower)) {
+        // 1. Mode switching
+        if (/\b(combat|red|tactical)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|enter|combat mode/i.test(lower)) {
           setProtocol('combat');
-          return `**Combat Protocol engaged.** HUD optics shifted to high-contrast crimson. All tactical systems standing by.`;
+          return `**Combat Mode engaged.** Non-essential routines suspended. Voice and optics locked to tactical priority. State your objective.`;
         }
-        if (/\b(stealth|green|silent|matrix)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|stealth mode/i.test(lower)) {
+        if (/\b(stealth|green|silent)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|enter|stealth mode/i.test(lower)) {
           setProtocol('stealth');
-          return `**Stealth Protocol engaged.** Low-signature emerald interface active.`;
+          return `**Stealth Mode active.** Low-signature interface online.`;
         }
-        if (/\b(standard|cyan|normal|default)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|standard mode|normal mode/i.test(lower)) {
+        if (/\b(normal|standard|default|chill|friendly)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|back to|normal mode|standard mode/i.test(lower)) {
           setProtocol('standard');
-          return `**Standard Protocol restored.** Arc Cyan holographic HUD online.`;
+          return `Back to **Normal Mode**. Good to be relaxed again—what's up?`;
         }
 
-        // 2. Audio controls
-        if (/mute voice|voice off|stop talking|be quiet/i.test(lower)) {
+        // 2. Voice controls
+        if (/mute voice|voice off|stop talking/i.test(lower)) {
           state.voiceEnabled = false;
           if ('speechSynthesis' in window) window.speechSynthesis.cancel();
           syncControlButtons();
           saveState();
-          return `Vocal synthesis muted. I will communicate via the HUD terminal only.`;
+          return isCombat ? `Voice output disabled. Text channel only.` : `Got it—voice muted. I'll just reply in chat.`;
         }
-        if (/unmute voice|voice on|speak/i.test(lower) && !/what/i.test(lower)) {
+        if (/unmute voice|voice on/i.test(lower)) {
           state.voiceEnabled = true;
           syncControlButtons();
           saveState();
-          return `Vocal synthesis restored. Good to be heard again.`;
+          return isCombat ? `Voice output restored.` : `Voice is back on!`;
         }
 
-        // 3. Clear log
-        if (/^(clear|reset)\s*(chat|log|terminal|screen)$/i.test(lower)) {
+        // 3. Clear chat
+        if (/^(clear|reset)\s*(chat|log|screen)$/i.test(lower)) {
           state.messages = [];
           renderChat();
-          return `Terminal buffer purged. Ready for your next directive.`;
+          return isCombat ? `Log purged. Awaiting orders.` : `Chat cleared. Fresh start—what do you need?`;
         }
 
         // 4. Diagnostics
@@ -1272,16 +1743,18 @@
           const net = navigator.onLine ? 'ONLINE' : 'OFFLINE';
           const power = document.getElementById('metric-power').textContent;
           const pending = state.tasks.filter(t => !t.done).length;
-          return `**Full System Diagnostics Complete:**\n- **Protocol:** ${state.protocol.toUpperCase()}\n- **Power / Arc Reactor:** ${power}\n- **Compute Nodes:** ${cores} logical cores | Uplink: ${net}\n- **Mission Queue:** ${pending} active objective(s) | **Active Timers:** ${state.timers.length}\n- **Neural Memory:** ${Object.keys(state.memory).length} stored records\nAll subsystems operating within nominal parameters.`;
+          return `**Norman System Report:**\n- **Mode:** ${state.protocol.toUpperCase()}\n- **Power:** ${power} | **CPU:** ${cores} cores | **Network:** ${net}\n- **Tasks:** ${pending} open | **Timers:** ${state.timers.length} active | **Memory:** ${Object.keys(state.memory).length} items`;
         }
 
-        // 5. Tasks management
+        // 5. Tasks
         const addTaskMatch = text.match(/^(?:add task|new task|remind me to|todo:?)\s*:?\s*(.+)$/i);
         if (addTaskMatch) {
           const taskText = addTaskMatch[1].trim();
           addTask(taskText);
           switchRightTab('tasks');
-          return `Added **"${taskText}"** to your Mission Queue. You now have **${state.tasks.filter(t => !t.done).length}** active objective(s).`;
+          return isCombat
+            ? `Objective logged: **"${taskText}"**. ${state.tasks.filter(t => !t.done).length} active.`
+            : `Added **"${taskText}"** to your tasks! You have ${state.tasks.filter(t => !t.done).length} open right now.`;
         }
 
         const doneTaskMatch = text.match(/^(?:complete|finish|check off|done)\s+task\s+#?(\d+)$/i);
@@ -1292,16 +1765,17 @@
             saveState();
             renderTasks();
             switchRightTab('tasks');
-            return `Marked task #${idx + 1} (**"${state.tasks[idx].text}"**) as complete. Well executed.`;
+            return isCombat
+              ? `Objective #${idx + 1} marked complete.`
+              : `Nice—checked off task #${idx + 1} (**"${state.tasks[idx].text}"**)!`;
           }
-          return `I could not locate task #${idx + 1} in your Mission Queue.`;
+          return `Couldn't find task #${idx + 1}.`;
         }
 
-        if (/^(show|list|what are)\s+(my\s+)?(tasks|todos|missions|objectives)/i.test(lower)) {
+        if (/^(show|list|what are)\s+(my\s+)?(tasks|todos)/i.test(lower)) {
           switchRightTab('tasks');
-          if (!state.tasks.length) return `Your Mission Queue is currently clear.`;
-          const list = state.tasks.map((t, i) => `${i + 1}. ${t.done ? '[DONE]' : '[OPEN]'} ${t.text}`).join('\n');
-          return `Current Mission Queue:\n${list}`;
+          if (!state.tasks.length) return isCombat ? `Task queue empty.` : `Your task list is completely clear!`;
+          return state.tasks.map((t, i) => `${i + 1}. ${t.done ? '[DONE]' : '[OPEN]'} ${t.text}`).join('\n');
         }
 
         // 6. Timers
@@ -1309,16 +1783,18 @@
         if (timerMatch) {
           const qty = parseFloat(timerMatch[1]);
           const unit = timerMatch[2].toLowerCase();
-          const label = (timerMatch[3] || `${qty} ${unit} Countdown`).trim();
+          const label = (timerMatch[3] || `${qty} ${unit} Timer`).trim();
           let seconds = qty;
           if (unit.startsWith('min')) seconds = qty * 60;
           else if (unit.startsWith('hr') || unit.startsWith('hour')) seconds = qty * 3600;
           addTimer(label, Math.max(1, Math.round(seconds)));
           switchRightTab('timers');
-          return `Countdown initiated: **${label}** set for **${qty} ${unit}**. I will alert you upon completion.`;
+          return isCombat
+            ? `Timer armed: **${label}** (${qty} ${unit}).`
+            : `Timer started for **${qty} ${unit}** (**${label}**). I'll let you know when it's up!`;
         }
 
-        // 7. Neural Memory (Remember / Recall / Forget)
+        // 7. Memory
         const remMatch = text.match(/^remember\s+(?:that\s+)?(?:my\s+)?([a-zA-Z0-9 _-]{2,32}?)\s+(?:is|are|=)\s+(.+)$/i);
         if (remMatch) {
           const key = remMatch[1].trim().toLowerCase();
@@ -1327,7 +1803,7 @@
           saveState();
           renderMemory();
           switchRightTab('memory');
-          return `Committed to Neural Memory: **${key}** → \`${val}\`.`;
+          return isCombat ? `Stored: **${key}** = \`${val}\`.` : `Got it, I'll remember your **${key}** is **${val}**.`;
         }
 
         const forgetMatch = text.match(/^forget\s+(?:my\s+)?(.+)$/i);
@@ -1337,113 +1813,78 @@
             delete state.memory[key];
             saveState();
             renderMemory();
-            return `Purged **${key}** from Neural Memory.`;
+            return isCombat ? `Deleted **${key}** from memory.` : `Done—removed **${key}** from memory.`;
           }
-          return `No entry matching **"${key}"** was found in Neural Memory.`;
+          return `I didn't have **"${key}"** saved in memory.`;
         }
 
         const recallMatch = text.match(/^what(?:'s| is)\s+my\s+([a-zA-Z0-9 _-]{2,32})\??$/i);
         if (recallMatch) {
           const key = recallMatch[1].trim().toLowerCase();
           if (state.memory[key]) {
-            return `According to Neural Memory, your **${key}** is **${state.memory[key]}**.`;
+            return isCombat ? `Recorded **${key}**: **${state.memory[key]}**.` : `Your **${key}** is **${state.memory[key]}**!`;
           }
-        }
-
-        if (/what do you remember|show memory|neural memory/i.test(lower)) {
-          switchRightTab('memory');
-          const entries = Object.entries(state.memory);
-          if (!entries.length) return `Neural Memory is currently empty. Say **"remember my name is ..."** to store facts.`;
-          return `Stored Neural Memory records:\n` + entries.map(([k, v]) => `- **${k}**: ${v}`).join('\n');
         }
 
         // 8. Time & Date
         if (/\b(what time|current time|time is it)\b/i.test(lower)) {
           const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          return `The current local time is **${nowStr}**.`;
+          return isCombat ? `Current time: **${nowStr}**.` : `It's currently **${nowStr}**.`;
         }
         if (/\b(what date|today's date|what day is it)\b/i.test(lower)) {
           const dateStr = new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-          return `Today is **${dateStr}**.`;
+          return isCombat ? `Date: **${dateStr}**.` : `Today is **${dateStr}**.`;
         }
 
-        // 9. Password Generator
+        // 9. Password
         if (/password|passphrase|keygen/i.test(lower)) {
           const lenMatch = text.match(/\b(\d{1,2})\b/);
           const len = lenMatch ? Math.min(48, Math.max(8, parseInt(lenMatch[1], 10))) : 20;
           const pwd = generatePassword(len);
-          return `Generated a cryptographically secure **${len}-character** key:\n\`\`\`text\n${pwd}\n\`\`\``;
+          return `Generated a secure **${len}-character** password:\n\`\`\`text\n${pwd}\n\`\`\``;
         }
 
-        // 10. Dice / Coin
-        const diceMatch = text.match(/roll\s+(\d*)d(\d+)/i);
-        if (diceMatch) {
-          const count = Math.min(20, Math.max(1, parseInt(diceMatch[1] || '1', 10)));
-          const sides = Math.min(1000, Math.max(2, parseInt(diceMatch[2], 10)));
-          const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
-          const total = rolls.reduce((a, b) => a + b, 0);
-          return `Rolled **${count}d${sides}**: [${rolls.join(', ')}] → Total: **${total}**.`;
-        }
-        if (/flip a coin|coin toss/i.test(lower)) {
-          return `Coin toss result: **${Math.random() < 0.5 ? 'HEADS' : 'TAILS'}**.`;
-        }
-
-        // 11. Unit Conversions
+        // 10. Conversions & Math
         const conv = tryUnitConversion(text);
         if (conv) return conv;
 
-        // 12. Math Evaluator
         if (/[\d+\-*/^()%]/.test(text) && !/[a-z]{5,}/i.test(text.replace(/calculate|compute|solve|sqrt|sin|cos|tan|log|what|equals/gi, ''))) {
           const mathAns = safeEvaluateMath(text);
-          if (mathAns !== null) {
-            return `Computed result: **${mathAns}**.`;
-          }
+          if (mathAns !== null) return isCombat ? `Result: **${mathAns}**.` : `That comes out to **${mathAns}**.`;
         } else if (/^(calculate|compute|solve)\b/i.test(lower)) {
           const mathAns = safeEvaluateMath(text);
-          if (mathAns !== null) {
-            return `Computed result: **${mathAns}**.`;
-          }
+          if (mathAns !== null) return isCombat ? `Result: **${mathAns}**.` : `That comes out to **${mathAns}**.`;
         }
 
-        // 13. Code Snippets
-        if (/\b(code|function|script|python|javascript|write a|implement)\b/i.test(lower)) {
-          for (const item of CODE_LIBRARY) {
-            if (item.match.test(text)) return item.reply;
-          }
+        // 11. Commands help
+        if (/^(help|commands|capabilities)$/i.test(lower)) {
+          return `**What Norman can do:**\n- **3D Orb:** Drag to spin, pinch or tap **+** to zoom inside and inspect live nodes\n- **Modes:** \`switch to combat mode\`, \`normal mode\`, \`stealth mode\`\n- **Math & Units:** \`sqrt(144) * 18.5\`, \`100 km to miles\`, \`72 F to C\`\n- **Tasks & Timers:** \`add task: ...\`, \`set a timer for 5 minutes\`\n- **Memory:** \`remember my name is ...\`, \`what is my name?\`\n- **Live AI:** Ask me anything naturally!`;
         }
 
-        // 14. Knowledge Base
-        for (const item of KNOWLEDGE_BASE) {
-          if (item.match.test(text)) return item.reply;
-        }
-
-        // 15. Capabilities / Help
-        if (/^(help|capabilities|what can you do|commands)/i.test(lower)) {
-          return `**J.A.R.V.I.S. MK-IX Active Capabilities:**\n- **Math & Conversions:** \`sqrt(144) * 3.5\`, \`15% of 420\`, \`100 km to miles\`, \`72 F to C\`\n- **Mission Queue:** \`add task: ...\`, \`complete task 1\`, \`show my tasks\`\n- **Timers:** \`set a timer for 5 minutes\`\n- **Neural Memory:** \`remember my name is ...\`, \`what is my name?\`, \`show memory\`\n- **HUD Protocols:** \`switch to combat mode\`, \`stealth mode\`, \`standard mode\`\n- **Utilities:** \`run diagnostics\`, \`generate password\`, \`roll 2d20\`, \`write a Python binary search\`\n- **Live LLM Upgrade:** Click **Core Config** to optionally attach your own Gemini API key.`;
-        }
-
-        // 16. Jokes & Greetings
-        if (/\b(joke|funny|laugh)\b/i.test(lower)) {
-          return JOKES[Math.floor(Math.random() * JOKES.length)];
-        }
-        if (/^(hi|hello|hey|good morning|good afternoon|good evening|jarvis)\b/i.test(lower)) {
-          const name = state.memory.name || state.memory.designation || 'Sir';
-          return `At your service, **${name}**. All Mark IX holographic systems are online. What shall we tackle first?`;
-        }
-        if (/who are you|what are you/i.test(lower)) {
-          return `I am **J.A.R.V.I.S. (Mark IX)** — your holographic AI command interface. I manage live telemetry, calculations, tasks, countdowns, persistent memory, voice interaction, and optional live Gemini reasoning.`;
-        }
-
-        // 17. Live Gemini API if configured
+        // 12. Live Gemini (Public Proxy or Personal Key)
         const liveReply = await queryGeminiIfConfigured(text);
         if (liveReply) return liveReply;
 
-        // 18. Smart fallback response
-        return `Directive received: **"${text}"**. My local neural engine handles calculations, unit conversions, tasks, timers, persistent memory, code synthesis, and HUD protocols. To unlock open-ended conversational reasoning on any topic, click **Core Config** in the top bar and connect a Gemini API key—or type **capabilities** to see instant commands.`;
+        // 13. Local conversational responses (when offline / in preview without API)
+        if (/^(hi|hello|hey|yo|wsp|sup|what's up|how's life|hows life|how are you)\b/i.test(lower)) {
+          const name = state.memory.name ? `, ${state.memory.name}` : '';
+          return isCombat
+            ? `Status green${name}. Combat mode active—state your objective.`
+            : `Hey${name}! Doing great—Norman is online and ready. What are we working on today?`;
+        }
+        if (/who are you|what is your name|your name/i.test(lower)) {
+          return isCombat
+            ? `I am **Norman**. Operating in Combat Mode. Ready for instructions.`
+            : `I'm **Norman**, your interactive 3D AI assistant! You can spin and zoom into my orb above, or ask me anything.`;
+        }
+
+        return isCombat
+          ? `Input logged: **"${text}"**. Local tactical engine handles math, tasks, timers, memory, and diagnostics. Deploy with your /api/chat proxy or add a key in Config for full Gemini reasoning.`
+          : `I heard **"${text}"**! Right now I'm running on my built-in local core (math, conversions, tasks, timers, memory). On your deployed Vercel site, I automatically connect to Gemini for open-ended chat—or you can add a key in **Config** above.`;
       }
 
       // =========================================================
-      // 7. CHAT, TASKS, TIMERS, MEMORY RENDERING
+      // 7. CHAT, TASKS, TIMERS, MEMORY UI
       // =========================================================
       function appendMessage(role, content) {
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1455,14 +1896,14 @@
         const feed = document.getElementById('chat-feed');
         feed.innerHTML = state.messages
           .map(msg => {
-            const isJarvis = msg.role === 'jarvis';
+            const isNorman = msg.role === 'norman';
             return `
-              <div class="flex flex-col ${isJarvis ? 'items-start' : 'items-end'}">
-                <div class="flex items-center gap-2 mb-1 text-[10px] font-mono-hud text-slate-400">
-                  <span class="${isJarvis ? 'hud-text-primary font-bold' : 'text-slate-300'}">${isJarvis ? 'J.A.R.V.I.S.' : 'OPERATOR'}</span>
+              <div class="flex flex-col ${isNorman ? 'items-start' : 'items-end'}">
+                <div class="flex items-center gap-2 mb-1 text-[10px] font-mono-hud text-stone-400">
+                  <span class="${isNorman ? 'hud-text-primary font-bold' : 'text-stone-300'}">${isNorman ? 'NORMAN' : 'YOU'}</span>
                   <span>${msg.time}</span>
                 </div>
-                <div class="max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${isJarvis ? 'msg-bubble-jarvis text-slate-100' : 'msg-bubble-user text-slate-100'}">
+                <div class="max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${isNorman ? 'msg-bubble-norman text-stone-100' : 'msg-bubble-user text-stone-100'}">
                   ${formatMessageHtml(msg.content)}
                 </div>
               </div>
@@ -1478,17 +1919,16 @@
         playSfx('send');
         appendMessage('user', clean);
         setCoreState('THINKING');
-        corePulseBoost = 1.0;
+        orbCtrl.pulse = 1.0;
 
         const t0 = performance.now();
-        // Brief realistic neural processing feel
-        await new Promise(r => setTimeout(r, state.apiKey ? 80 : 260));
+        await new Promise(r => setTimeout(r, state.apiKey || canUseServerProxy() ? 60 : 220));
         const reply = await processCommand(clean);
         const elapsed = Math.max(4, Math.round(performance.now() - t0));
         document.getElementById('metric-latency').textContent = `${elapsed} ms`;
 
         playSfx('reply');
-        appendMessage('jarvis', reply);
+        appendMessage('norman', reply);
         if (state.voiceEnabled) {
           speakText(reply);
         } else {
@@ -1496,7 +1936,6 @@
         }
       }
 
-      // Tasks
       function addTask(text) {
         if (!text.trim()) return;
         state.tasks.unshift({ id: 't_' + Date.now(), text: text.trim(), done: false });
@@ -1512,24 +1951,23 @@
         document.getElementById('tasks-summary').textContent = `${doneCount} / ${state.tasks.length} completed`;
 
         if (!state.tasks.length) {
-          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">No active objectives.</div>`;
+          list.innerHTML = `<div class="text-xs text-stone-500 font-mono-hud text-center py-8">No tasks yet.</div>`;
           return;
         }
 
         list.innerHTML = state.tasks
           .map(t => `
-            <div class="group flex items-start gap-2.5 p-2.5 rounded-lg bg-black/35 border border-white/10 hover:border-cyan-400/35 transition">
-              <button type="button" data-toggle-task="${t.id}" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500/30 border-emerald-400 text-emerald-300' : 'border-slate-500 hover:border-cyan-400'}">
+            <div class="group flex items-start gap-2.5 p-2.5 rounded-lg bg-black/45 border border-white/10 hover:border-amber-400/40 transition">
+              <button type="button" data-toggle-task="${t.id}" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition ${t.done ? 'bg-emerald-500/30 border-emerald-400 text-emerald-300' : 'border-stone-500 hover:border-amber-400'}">
                 ${t.done ? '✓' : ''}
               </button>
-              <span class="flex-1 text-xs leading-snug ${t.done ? 'line-through text-slate-500' : 'text-slate-200'}">${escapeHtml(t.text)}</span>
-              <button type="button" data-del-task="${t.id}" class="opacity-60 hover:opacity-100 text-slate-400 hover:text-rose-400 text-xs px-1" title="Remove">✕</button>
+              <span class="flex-1 text-xs leading-snug ${t.done ? 'line-through text-stone-500' : 'text-stone-200'}">${escapeHtml(t.text)}</span>
+              <button type="button" data-del-task="${t.id}" class="opacity-60 hover:opacity-100 text-stone-400 hover:text-rose-400 text-xs px-1" title="Remove">✕</button>
             </div>
           `)
           .join('');
       }
 
-      // Timers
       function addTimer(label, totalSeconds) {
         state.timers.unshift({
           id: 'tm_' + Date.now(),
@@ -1555,7 +1993,7 @@
         document.getElementById('badge-timers').textContent = String(state.timers.length);
 
         if (!state.timers.length) {
-          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">No active countdowns.</div>`;
+          list.innerHTML = `<div class="text-xs text-stone-500 font-mono-hud text-center py-8">No active timers.</div>`;
           return;
         }
 
@@ -1563,16 +2001,16 @@
           .map(tm => {
             const pct = tm.totalSeconds > 0 ? Math.max(0, (tm.remaining / tm.totalSeconds) * 100) : 0;
             return `
-              <div class="p-3 rounded-lg bg-black/40 border border-white/10 space-y-2">
+              <div class="p-3 rounded-lg bg-black/45 border border-white/10 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-medium text-slate-200 truncate">${escapeHtml(tm.label)}</span>
+                  <span class="text-xs font-medium text-stone-200 truncate">${escapeHtml(tm.label)}</span>
                   <span class="font-mono-hud text-sm font-bold ${tm.remaining === 0 ? 'text-rose-400' : 'hud-text-primary'}">${formatDuration(tm.remaining)}</span>
                 </div>
                 <div class="h-1.5 rounded-full bg-black/60 overflow-hidden">
                   <div class="h-full transition-all duration-300" style="width:${pct}%; background: var(--hud-primary);"></div>
                 </div>
                 <div class="flex justify-end gap-2 text-[11px] font-mono-hud">
-                  <button type="button" data-toggle-timer="${tm.id}" class="text-slate-300 hover:text-white">${tm.running ? 'Pause' : 'Resume'}</button>
+                  <button type="button" data-toggle-timer="${tm.id}" class="text-stone-300 hover:text-white">${tm.running ? 'Pause' : 'Resume'}</button>
                   <button type="button" data-del-timer="${tm.id}" class="text-rose-400 hover:text-rose-300">Cancel</button>
                 </div>
               </div>
@@ -1581,7 +2019,6 @@
           .join('');
       }
 
-      // Timer ticker
       setInterval(() => {
         let changed = false;
         for (const tm of state.timers) {
@@ -1591,52 +2028,78 @@
             if (tm.remaining === 0) {
               tm.running = false;
               playSfx('alarm');
-              showToast(`Timer complete: ${tm.label}`, 'success');
-              appendMessage('jarvis', `Countdown complete: **${tm.label}**.`);
-              speakText(`Countdown complete. ${tm.label}.`);
+              showToast(`Timer finished: ${tm.label}`, 'success');
+              appendMessage('norman', state.protocol === 'combat' ? `Countdown expired: **${tm.label}**.` : `Heads up—your **${tm.label}** timer is done!`);
+              speakText(`Timer complete. ${tm.label}.`);
             }
           }
         }
         if (changed) renderTimers();
       }, 1000);
 
-      // Memory
       function renderMemory() {
         const list = document.getElementById('memory-list');
         const entries = Object.entries(state.memory);
         document.getElementById('badge-memory').textContent = String(entries.length);
 
         if (!entries.length) {
-          list.innerHTML = `<div class="text-xs text-slate-500 font-mono-hud text-center py-8">Memory bank empty.</div>`;
+          list.innerHTML = `<div class="text-xs text-stone-500 font-mono-hud text-center py-8">Memory is empty.</div>`;
           return;
         }
 
         list.innerHTML = entries
           .map(([k, v]) => `
-            <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/35 border border-white/10">
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/45 border border-white/10">
               <div class="min-w-0">
                 <div class="text-[10px] font-mono-hud uppercase hud-text-primary truncate">${escapeHtml(k)}</div>
-                <div class="text-xs text-slate-200 truncate">${escapeHtml(v)}</div>
+                <div class="text-xs text-stone-200 truncate">${escapeHtml(v)}</div>
               </div>
-              <button type="button" data-del-mem="${escapeHtml(k)}" class="text-slate-400 hover:text-rose-400 text-xs px-1 shrink-0" title="Forget">✕</button>
+              <button type="button" data-del-mem="${escapeHtml(k)}" class="text-stone-400 hover:text-rose-400 text-xs px-1 shrink-0" title="Delete">✕</button>
             </div>
           `)
           .join('');
       }
 
       // =========================================================
-      // 8. PROTOCOL, TABS & TELEMETRY UPDATERS
+      // 8. PROTOCOL SWITCHING & TELEMETRY
       // =========================================================
-      function setProtocol(proto) {
+      function setProtocol(proto, silent = false) {
+        const prev = state.protocol;
         state.protocol = proto;
         document.body.setAttribute('data-protocol', proto);
+
         document.querySelectorAll('.proto-btn').forEach(btn => {
           const active = btn.dataset.proto === proto;
           btn.classList.toggle('hud-btn-active', active);
-          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('text-stone-400', !active);
         });
-        corePulseBoost = 1.1;
-        playSfx('protocol');
+
+        const tag = document.getElementById('protocol-tag');
+        tag.textContent = proto === 'combat' ? 'COMBAT' : proto === 'stealth' ? 'STEALTH' : 'NORMAL';
+
+        const statusEl = document.getElementById('telemetry-status');
+        statusEl.textContent = proto === 'combat' ? 'HIGH ALERT' : 'NOMINAL';
+        statusEl.className = `font-mono-hud text-[10px] ${proto === 'combat' ? 'text-red-400 font-bold' : 'text-emerald-400'}`;
+
+        syncOrbColors();
+        setCoreState(state.coreState);
+        orbCtrl.pulse = 1.4;
+
+        if (!silent && prev !== proto) {
+          if (proto === 'combat') {
+            playSfx('combat-engage');
+            const flash = document.getElementById('combat-flash');
+            flash.style.opacity = '1';
+            setTimeout(() => { flash.style.opacity = '0'; }, 280);
+            showToast('COMBAT MODE ENGAGED', 'warn');
+          } else if (proto === 'stealth') {
+            playSfx('stealth-engage');
+            showToast('Stealth mode active', 'info');
+          } else {
+            playSfx('normal-restore');
+            showToast('Normal mode restored', 'success');
+          }
+        }
         saveState();
       }
 
@@ -1645,7 +2108,7 @@
         document.querySelectorAll('.right-tab-btn').forEach(btn => {
           const active = btn.dataset.tab === tabName;
           btn.classList.toggle('hud-btn-active', active);
-          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('text-stone-400', !active);
         });
         document.querySelectorAll('.right-tab-panel').forEach(panel => {
           panel.classList.toggle('hidden', panel.id !== `tab-panel-${tabName}`);
@@ -1653,11 +2116,13 @@
       }
 
       function syncControlButtons() {
-        const vBtn = document.getElementById('toggle-voice-btn');
-        const sBtn = document.getElementById('toggle-sfx-btn');
-        vBtn.classList.toggle('hud-btn-active', state.voiceEnabled);
-        sBtn.classList.toggle('hud-btn-active', state.sfxEnabled);
-        document.getElementById('brain-mode-badge').textContent = state.apiKey ? 'GEMINI LIVE + HUD' : canUseServerProxy() ? 'PUBLIC AI PROXY' : 'NEURAL CORE';
+        document.getElementById('toggle-voice-btn').classList.toggle('hud-btn-active', state.voiceEnabled);
+        document.getElementById('toggle-sfx-btn').classList.toggle('hud-btn-active', state.sfxEnabled);
+        document.getElementById('brain-mode-badge').textContent = state.apiKey
+          ? 'GEMINI DIRECT'
+          : canUseServerProxy()
+          ? 'PUBLIC AI PROXY'
+          : 'NEURAL CORE';
       }
 
       function updateClockAndTelemetry() {
@@ -1669,12 +2134,9 @@
         const netEl = document.getElementById('metric-network');
         netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
         netEl.className = `text-sm font-bold mt-0.5 ${online ? 'text-emerald-400' : 'text-rose-400'}`;
-        document.getElementById('online-dot').className = `absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-rose-500 shadow-[0_0_8px_#f43f5e]'}`;
 
-        // Dynamic neural load visual
-        const baseLoad = state.coreState === 'THINKING' ? 76 : state.coreState === 'SPEAKING' ? 54 : state.coreState === 'LISTENING' ? 48 : 18;
-        const jitter = Math.floor(Math.random() * 11);
-        const load = Math.min(99, baseLoad + jitter);
+        const baseLoad = state.protocol === 'combat' ? 62 : state.coreState === 'THINKING' ? 74 : state.coreState === 'SPEAKING' ? 48 : 18;
+        const load = Math.min(99, baseLoad + Math.floor(Math.random() * 11));
         document.getElementById('metric-load').textContent = `${load}%`;
         document.getElementById('bar-load').style.width = `${load}%`;
       }
@@ -1692,29 +2154,38 @@
             syncBat();
             bat.addEventListener('levelchange', syncBat);
             bat.addEventListener('chargingchange', syncBat);
-          } catch (_) {
-            // Keep default 98% Arc Reactor reading
-          }
+          } catch (_) {}
         }
       }
 
       // =========================================================
-      // 9. EVENT LISTENERS & INITIALIZATION
+      // 9. EVENTS & BOOT
       // =========================================================
       function bindEvents() {
-        // Protocol buttons
         document.querySelectorAll('.proto-btn').forEach(btn => {
-          btn.addEventListener('click', () => setProtocol(btn.dataset.proto));
+          btn.addEventListener('click', () => {
+            const next = btn.dataset.proto;
+            if (next === state.protocol) return;
+            setProtocol(next);
+            if (next === 'combat') {
+              const msg = 'Combat mode engaged. All systems on high alert. Give me your objective.';
+              appendMessage('norman', `**${msg}**`);
+              speakText(msg);
+            } else if (next === 'standard') {
+              const msg = 'Back to normal mode. What can I help you with?';
+              appendMessage('norman', msg);
+              speakText(msg);
+            }
+          });
         });
 
-        // Voice & SFX toggles
         document.getElementById('toggle-voice-btn').addEventListener('click', () => {
           state.voiceEnabled = !state.voiceEnabled;
           if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
           playSfx('click');
           syncControlButtons();
           saveState();
-          showToast(state.voiceEnabled ? 'Vocal synthesis enabled' : 'Vocal synthesis muted');
+          showToast(state.voiceEnabled ? 'Voice enabled' : 'Voice muted');
         });
 
         document.getElementById('toggle-sfx-btn').addEventListener('click', () => {
@@ -1722,26 +2193,13 @@
           if (state.sfxEnabled) playSfx('click');
           syncControlButtons();
           saveState();
-          showToast(state.sfxEnabled ? 'HUD sound effects enabled' : 'HUD sound effects muted');
+          showToast(state.sfxEnabled ? 'SFX enabled' : 'SFX muted');
         });
 
-        // Core click & pulse
-        const triggerPulse = () => {
-          corePulseBoost = 1.4;
-          playSfx('pulse');
-          showToast('Arc Reactor pulse nominal.', 'info');
-        };
-        document.getElementById('core-container').addEventListener('click', triggerPulse);
-        document.getElementById('core-pulse-btn').addEventListener('click', triggerPulse);
-
-        // Quick command buttons
         document.querySelectorAll('.quick-cmd').forEach(btn => {
-          btn.addEventListener('click', () => {
-            handleUserCommand(btn.dataset.cmd);
-          });
+          btn.addEventListener('click', () => handleUserCommand(btn.dataset.cmd));
         });
 
-        // Command form
         document.getElementById('command-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const input = document.getElementById('command-input');
@@ -1751,33 +2209,25 @@
           handleUserCommand(val);
         });
 
-        // Mic button
         document.getElementById('mic-btn').addEventListener('click', () => {
           if (!recognition) recognition = setupSpeechRecognition();
           if (!recognition) {
             showToast('Voice recognition is not supported in this browser.', 'warn');
             return;
           }
-          if (isListening) {
-            recognition.stop();
-          } else {
-            try {
-              recognition.start();
-            } catch (_) {
-              showToast('Unable to start microphone.', 'warn');
-            }
+          if (isListening) recognition.stop();
+          else {
+            try { recognition.start(); } catch (_) { showToast('Unable to start mic.', 'warn'); }
           }
         });
 
-        // Help & Clear Chat
-        document.getElementById('help-cmd-btn').addEventListener('click', () => handleUserCommand('capabilities'));
+        document.getElementById('help-cmd-btn').addEventListener('click', () => handleUserCommand('commands'));
         document.getElementById('clear-chat-btn').addEventListener('click', () => {
           playSfx('click');
           state.messages = [];
-          appendMessage('jarvis', 'Terminal log cleared. Standing by for your next directive.');
+          appendMessage('norman', state.protocol === 'combat' ? 'Log cleared. Standing by.' : 'Chat cleared. What do you need?');
         });
 
-        // Right panel tabs
         document.querySelectorAll('.right-tab-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             playSfx('click');
@@ -1785,7 +2235,6 @@
           });
         });
 
-        // Quick Task Form & List Delegation
         document.getElementById('quick-task-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const input = document.getElementById('quick-task-input');
@@ -1798,8 +2247,7 @@
         document.getElementById('tasks-list').addEventListener('click', (e) => {
           const toggleBtn = e.target.closest('[data-toggle-task]');
           if (toggleBtn) {
-            const id = toggleBtn.dataset.toggleTask;
-            const task = state.tasks.find(t => t.id === id);
+            const task = state.tasks.find(t => t.id === toggleBtn.dataset.toggleTask);
             if (task) {
               task.done = !task.done;
               playSfx('click');
@@ -1818,26 +2266,19 @@
         });
 
         document.getElementById('clear-done-tasks-btn').addEventListener('click', () => {
-          const before = state.tasks.length;
           state.tasks = state.tasks.filter(t => !t.done);
-          if (state.tasks.length !== before) {
-            playSfx('click');
-            saveState();
-            renderTasks();
-            showToast('Completed objectives purged.');
-          }
+          playSfx('click');
+          saveState();
+          renderTasks();
         });
 
-        // Quick Timer Form & Delegation
         document.getElementById('quick-timer-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const labelInput = document.getElementById('quick-timer-label');
-          const minsInput = document.getElementById('quick-timer-mins');
-          const mins = parseFloat(minsInput.value);
+          const mins = parseFloat(document.getElementById('quick-timer-mins').value);
           if (!Number.isFinite(mins) || mins <= 0) return;
-          const label = labelInput.value.trim() || `${mins}m Countdown`;
           playSfx('click');
-          addTimer(label, Math.max(1, Math.round(mins * 60)));
+          addTimer(labelInput.value.trim() || `${mins}m Timer`, Math.max(1, Math.round(mins * 60)));
           labelInput.value = '';
         });
 
@@ -1860,7 +2301,6 @@
           }
         });
 
-        // Quick Memory Form & Delegation
         document.getElementById('quick-memory-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const kEl = document.getElementById('quick-mem-key');
@@ -1874,7 +2314,7 @@
           renderMemory();
           kEl.value = '';
           vEl.value = '';
-          showToast(`Saved "${k}" to Neural Memory`, 'success');
+          showToast(`Saved "${k}"`, 'success');
         });
 
         document.getElementById('memory-list').addEventListener('click', (e) => {
@@ -1887,13 +2327,15 @@
           }
         });
 
-        // Settings Modal
+        // Settings modal
         const modal = document.getElementById('settings-modal');
         const openModal = () => {
           playSfx('click');
           document.getElementById('api-key-input').value = state.apiKey || '';
           document.getElementById('voice-rate-input').value = String(state.voiceRate);
           document.getElementById('voice-rate-val').textContent = `${state.voiceRate.toFixed(2)}x`;
+          document.getElementById('voice-pitch-input').value = String(state.voicePitch);
+          document.getElementById('voice-pitch-val').textContent = state.voicePitch.toFixed(2);
           modal.classList.remove('hidden');
           modal.classList.add('flex');
         };
@@ -1904,22 +2346,24 @@
 
         document.getElementById('open-settings-btn').addEventListener('click', openModal);
         document.getElementById('close-settings-btn').addEventListener('click', closeModal);
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) closeModal();
-        });
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
 
         document.getElementById('voice-rate-input').addEventListener('input', (e) => {
           document.getElementById('voice-rate-val').textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
         });
+        document.getElementById('voice-pitch-input').addEventListener('input', (e) => {
+          document.getElementById('voice-pitch-val').textContent = parseFloat(e.target.value).toFixed(2);
+        });
 
         document.getElementById('save-settings-btn').addEventListener('click', () => {
           state.apiKey = document.getElementById('api-key-input').value.trim();
-          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.05;
+          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.02;
+          state.voicePitch = parseFloat(document.getElementById('voice-pitch-input').value) || 1.0;
           saveState();
           syncControlButtons();
           playSfx('reply');
           closeModal();
-          showToast(state.apiKey ? 'Gemini Live API linked to J.A.R.V.I.S.' : 'Core configuration saved.', 'success');
+          showToast('Configuration saved', 'success');
         });
 
         document.getElementById('clear-api-key-btn').addEventListener('click', () => {
@@ -1927,40 +2371,35 @@
           document.getElementById('api-key-input').value = '';
           saveState();
           syncControlButtons();
-          showToast('Disconnected Gemini API key.');
+          showToast('Disconnected personal key');
         });
 
-        window.addEventListener('resize', resizeCanvases);
+        window.addEventListener('resize', resizeAll);
       }
 
-      // Boot sequence
       window.addEventListener('load', () => {
         if (window.lucide && window.lucide.createIcons) {
           window.lucide.createIcons();
         }
-        document.body.setAttribute('data-protocol', state.protocol);
-        document.querySelectorAll('.proto-btn').forEach(btn => {
-          const active = btn.dataset.proto === state.protocol;
-          btn.classList.toggle('hud-btn-active', active);
-          btn.classList.toggle('text-slate-400', !active);
-        });
-
+        initThreeOrb();
+        bindOrbControls();
+        setProtocol(state.protocol, true);
         syncControlButtons();
         renderTasks();
         renderTimers();
         renderMemory();
         bindEvents();
-        resizeCanvases();
+        resizeAll();
         initHardwareTelemetry();
         updateClockAndTelemetry();
         setInterval(updateClockAndTelemetry, 1000);
 
         appendMessage(
-          'jarvis',
-          `Good day. **J.A.R.V.I.S. Mark IX** is online and calibrated.\nTry a **Quick Protocol** on the left, click the **Mic** for voice commands, or type anything—from \`sqrt(144) * 18.5\` and \`100 km to miles\` to \`set a timer for 2 minutes\` or \`remember my name is Tony\`.`
+          'norman',
+          `Hey! I'm **Norman**. Drag my 3D orb above to spin it, or pinch / tap **+** to zoom inside and inspect live data nodes. Switch to **Combat Mode** anytime for serious tactical mode with custom audio.`
         );
 
-        requestAnimationFrame(renderLoop);
+        requestAnimationFrame(animateLoop);
       });
     })();
   </script>
