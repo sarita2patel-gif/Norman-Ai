@@ -22,13 +22,16 @@ module.exports = async function handler(req, res) {
     const speakText = prompt.slice(0, 500);
     const voiceName = String(body.voiceName || 'Puck').trim();
     const styleNote = String(body.style || 'Speak naturally in a cool, warm, friendly tone.').trim();
-    const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+    const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts'];
 
     for (const model of ttsModels) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2800);
       try {
         const ttsUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
         const upstream = await fetch(ttsUrl, {
           method: 'POST',
+          signal: controller.signal,
           headers: {
             'Content-Type': 'application/json',
             'x-goog-api-key': apiKey
@@ -45,6 +48,7 @@ module.exports = async function handler(req, res) {
             }
           })
         });
+        clearTimeout(timeout);
 
         if (upstream.ok) {
           const data = await upstream.json();
@@ -60,7 +64,7 @@ module.exports = async function handler(req, res) {
             });
           }
         }
-      } catch (_) {}
+      } catch (_) { clearTimeout(timeout); }
     }
 
     return res.status(503).json({ error: 'Gemini TTS unavailable; use browser voice fallback.' });
