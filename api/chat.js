@@ -1,3 +1,5 @@
+let cachedTtsModel = null;
+
 module.exports = async function handler(req, res) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) {
@@ -22,11 +24,12 @@ module.exports = async function handler(req, res) {
     const speakText = prompt.slice(0, 500);
     const voiceName = String(body.voiceName || 'Puck').trim();
     const styleNote = String(body.style || 'Speak naturally in a cool, warm, friendly tone.').trim();
-    const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts'];
+    const allModels = ['gemini-2.5-flash-preview-tts', 'gemini-3.1-flash-tts-preview', 'gemini-3.8-flash-lite-tts'];
+    const ttsModels = cachedTtsModel ? [cachedTtsModel, ...allModels.filter(m => m !== cachedTtsModel)] : allModels;
 
     for (const model of ttsModels) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2800);
+      const timeout = setTimeout(() => controller.abort(), 8000);
       try {
         const ttsUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
         const upstream = await fetch(ttsUrl, {
@@ -56,6 +59,7 @@ module.exports = async function handler(req, res) {
           const audioPart = resParts.find(p => p.inlineData || p.inline_data);
           const inline = audioPart?.inlineData || audioPart?.inline_data;
           if (inline && inline.data) {
+            cachedTtsModel = model;
             return res.status(200).json({
               ok: true,
               audioBase64: inline.data,
