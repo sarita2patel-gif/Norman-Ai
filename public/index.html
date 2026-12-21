@@ -620,21 +620,45 @@
         </div>
 
         <div class="space-y-1.5">
-          <label for="voice-rate-input" class="flex justify-between font-mono-hud text-[11px] text-stone-400 uppercase">
-            <span>Voice Speed</span>
-            <span id="voice-rate-val" class="hud-text-primary">1.02x</span>
-          </label>
-          <input id="voice-rate-input" type="range" min="0.8" max="1.3" step="0.02" value="1.02" class="w-full accent-amber-400" />
+          <label for="ai-voice-select" class="block font-mono-hud text-[11px] text-stone-400 uppercase">Studio AI Voice (Gemini Neural TTS)</label>
+          <select id="ai-voice-select" class="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <option value="Puck">Puck — Cool, Friendly & Natural</option>
+            <option value="Orus">Orus — Smooth, Deep & Calm</option>
+            <option value="Fenrir">Fenrir — Bold & Confident</option>
+            <option value="Charon">Charon — Deep, Serious & Cinematic</option>
+            <option value="Zephyr">Zephyr — Crisp & Energetic</option>
+            <option value="Kore">Kore — Warm & Clear</option>
+          </select>
+          <p class="text-[11px] text-stone-400">Combat Mode automatically switches to <strong class="text-amber-200">Charon</strong> (deep tactical voice).</p>
         </div>
 
         <div class="space-y-1.5">
-          <label for="voice-pitch-input" class="flex justify-between font-mono-hud text-[11px] text-stone-400 uppercase">
-            <span>Voice Pitch (Normal Mode)</span>
-            <span id="voice-pitch-val" class="hud-text-primary">1.00</span>
-          </label>
-          <input id="voice-pitch-input" type="range" min="0.7" max="1.25" step="0.05" value="1.00" class="w-full accent-amber-400" />
-          <p class="text-[11px] text-stone-400">In Combat mode, Norman automatically shifts to a deeper, serious tone.</p>
+          <label for="device-voice-select" class="block font-mono-hud text-[11px] text-stone-400 uppercase">Device Backup Voice (Offline / Preview)</label>
+          <select id="device-voice-select" class="w-full bg-black/60 border border-white/15 focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-white outline-none">
+            <option value="auto">Auto (Best Natural Voice)</option>
+          </select>
         </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="voice-rate-input" class="flex justify-between font-mono-hud text-[10px] text-stone-400 uppercase">
+              <span>Speed</span>
+              <span id="voice-rate-val" class="hud-text-primary">1.00x</span>
+            </label>
+            <input id="voice-rate-input" type="range" min="0.8" max="1.25" step="0.02" value="1.00" class="w-full accent-amber-400" />
+          </div>
+          <div class="space-y-1">
+            <label for="voice-pitch-input" class="flex justify-between font-mono-hud text-[10px] text-stone-400 uppercase">
+              <span>Pitch</span>
+              <span id="voice-pitch-val" class="hud-text-primary">0.98</span>
+            </label>
+            <input id="voice-pitch-input" type="range" min="0.7" max="1.2" step="0.02" value="0.98" class="w-full accent-amber-400" />
+          </div>
+        </div>
+
+        <button id="test-voice-btn" type="button" class="w-full hud-btn rounded-lg py-2 text-xs font-mono-hud flex items-center justify-center gap-2">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Test Norman's Voice Now
+        </button>
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
@@ -658,8 +682,10 @@
         protocol: 'standard', // standard | combat | stealth
         voiceEnabled: true,
         sfxEnabled: true,
-        voiceRate: 1.02,
-        voicePitch: 1.0,
+        voiceRate: 1.0,
+        voicePitch: 0.98,
+        aiVoice: 'Puck',
+        deviceVoice: 'auto',
         apiKey: '',
         coreState: 'IDLE', // IDLE | LISTENING | THINKING | SPEAKING
         activeTab: 'tasks',
@@ -686,6 +712,8 @@
           if (typeof saved.sfxEnabled === 'boolean') state.sfxEnabled = saved.sfxEnabled;
           if (typeof saved.voiceRate === 'number') state.voiceRate = saved.voiceRate;
           if (typeof saved.voicePitch === 'number') state.voicePitch = saved.voicePitch;
+          if (typeof saved.aiVoice === 'string') state.aiVoice = saved.aiVoice;
+          if (typeof saved.deviceVoice === 'string') state.deviceVoice = saved.deviceVoice;
           if (typeof saved.apiKey === 'string') state.apiKey = saved.apiKey;
           if (Array.isArray(saved.tasks)) state.tasks = saved.tasks;
           if (saved.memory && typeof saved.memory === 'object') state.memory = saved.memory;
@@ -700,6 +728,8 @@
             sfxEnabled: state.sfxEnabled,
             voiceRate: state.voiceRate,
             voicePitch: state.voicePitch,
+            aiVoice: state.aiVoice,
+            deviceVoice: state.deviceVoice,
             apiKey: state.apiKey,
             tasks: state.tasks,
             memory: state.memory
@@ -815,25 +845,45 @@
       }
 
       // =========================================================
-      // 3. VOICE ENGINE (COOL NORMAL TONE vs SERIOUS COMBAT TONE)
+      // 3. STUDIO AI VOICE (GEMINI NEURAL TTS) + NATURAL BROWSER FALLBACK
       // =========================================================
-      let normalVoice = null;
-      let combatVoice = null;
+      let rankedVoices = [];
+      let activeAudioEl = null;
+
+      function scoreVoice(v, forCombat = false) {
+        const name = (v.name || '').toLowerCase();
+        const lang = (v.lang || '').toLowerCase();
+        if (!lang.startsWith('en')) return -100;
+        let score = 10;
+        if (/natural|neural|online|enhanced|premium|siri|wavenet|studio/.test(name)) score += 60;
+        if (/google us english|google uk english male|microsoft andrew|microsoft guy|microsoft aria|microsoft ryan|samantha|alex|aaron|daniel/.test(name)) score += 35;
+        if (forCombat && /male|daniel|david|ryan|andrew|guy|alex|christopher|uk/.test(name)) score += 25;
+        if (!forCombat && /us|american|aaron|andrew|guy|samantha|aria|google us/.test(name)) score += 15;
+        if (/espeak|compact|fred|albert|whisper|trinoids|zarvox|bells/.test(name)) score -= 80;
+        if (!v.localService) score += 12; // Cloud/network voices usually sound much smoother
+        return score;
+      }
+
+      function populateVoiceSelect() {
+        const sel = document.getElementById('device-voice-select');
+        if (!sel) return;
+        const current = state.deviceVoice || 'auto';
+        sel.innerHTML = '<option value="auto">Auto (Best Natural Voice)</option>' +
+          rankedVoices
+            .slice(0, 20)
+            .map(v => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`)
+            .join('');
+        sel.value = current;
+      }
 
       function pickVoices() {
         if (!('speechSynthesis' in window)) return;
         const voices = window.speechSynthesis.getVoices();
         if (!voices.length) return;
-        // Cool, modern, friendly US/neutral voice for Normal mode
-        normalVoice =
-          voices.find(v => /google us english|samantha|aaron|alex|matthew|aria|guy/i.test(v.name) && v.lang.startsWith('en')) ||
-          voices.find(v => v.lang === 'en-US') ||
-          voices.find(v => v.lang.startsWith('en')) ||
-          voices[0];
-        // Deeper/more commanding voice for Combat mode if available
-        combatVoice =
-          voices.find(v => /daniel|david|mark|alex|google uk english male|christopher/i.test(v.name) && v.lang.startsWith('en')) ||
-          normalVoice;
+        rankedVoices = voices
+          .filter(v => (v.lang || '').toLowerCase().startsWith('en'))
+          .sort((a, b) => scoreVoice(b, false) - scoreVoice(a, false));
+        populateVoiceSelect();
       }
 
       if ('speechSynthesis' in window) {
@@ -841,21 +891,57 @@
         window.speechSynthesis.onvoiceschanged = pickVoices;
       }
 
-      function speakText(text) {
-        if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      function stopAllSpeech() {
+        if (activeAudioEl) {
+          try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_) {}
+          activeAudioEl = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+      }
+
+      function pcmBase64ToWavUrl(base64Pcm, sampleRate = 24000) {
+        const bin = atob(base64Pcm);
+        const pcmLen = bin.length;
+        const buffer = new ArrayBuffer(44 + pcmLen);
+        const view = new DataView(buffer);
+        const writeStr = (offset, s) => { for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + pcmLen, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, pcmLen, true);
+        const bytes = new Uint8Array(buffer, 44);
+        for (let i = 0; i < pcmLen; i++) bytes[i] = bin.charCodeAt(i);
+        return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      }
+
+      function speakWithBrowser(cleanText) {
+        if (!('speechSynthesis' in window)) { setCoreState('IDLE'); return; }
         try {
           window.speechSynthesis.cancel();
-          const clean = text
-            .replace(/```[\s\S]*?```/g, 'Code snippet displayed.')
-            .replace(/[*_`#]/g, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-          if (!clean) return;
-          const utter = new SpeechSynthesisUtterance(clean.slice(0, 420));
           const isCombat = state.protocol === 'combat';
-          utter.voice = isCombat ? (combatVoice || normalVoice) : normalVoice;
-          utter.rate = isCombat ? Math.max(0.85, state.voiceRate - 0.08) : state.voiceRate;
-          utter.pitch = isCombat ? 0.76 : state.voicePitch;
+          let chosen = null;
+          if (state.deviceVoice && state.deviceVoice !== 'auto') {
+            chosen = rankedVoices.find(v => v.name === state.deviceVoice) || null;
+          }
+          if (!chosen && rankedVoices.length) {
+            const sorted = [...rankedVoices].sort((a, b) => scoreVoice(b, isCombat) - scoreVoice(a, isCombat));
+            chosen = sorted[0];
+          }
+          const utter = new SpeechSynthesisUtterance(cleanText.slice(0, 460));
+          if (chosen) utter.voice = chosen;
+          utter.rate = isCombat ? Math.max(0.86, state.voiceRate - 0.08) : state.voiceRate;
+          utter.pitch = isCombat ? 0.78 : state.voicePitch;
           utter.onstart = () => setCoreState('SPEAKING');
           utter.onend = () => setCoreState('IDLE');
           utter.onerror = () => setCoreState('IDLE');
@@ -863,6 +949,58 @@
         } catch (_) {
           setCoreState('IDLE');
         }
+      }
+
+      async function speakText(text) {
+        if (!state.voiceEnabled) return;
+        stopAllSpeech();
+        const clean = text
+          .replace(/```[\s\S]*?```/g, 'I displayed the code snippet on your screen.')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/[*_`#•]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!clean) return;
+
+        const isCombat = state.protocol === 'combat';
+        const voiceName = isCombat ? 'Charon' : (state.aiVoice || 'Puck');
+        const style = isCombat
+          ? 'Speak in a deep, serious, calm, focused tactical voice.'
+          : 'Speak naturally in a cool, warm, friendly, conversational tone.';
+
+        // Try Studio Gemini Neural TTS first when on deployed Vercel proxy
+        if (!state.apiKey && canUseServerProxy()) {
+          try {
+            setCoreState('SPEAKING');
+            const res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'tts', prompt: clean.slice(0, 500), voiceName, style })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.audioBase64) {
+                const mime = (data.mimeType || '').toLowerCase();
+                const audioUrl = mime.includes('wav') || mime.includes('mp3') || mime.includes('ogg')
+                  ? `data:${data.mimeType};base64,${data.audioBase64}`
+                  : pcmBase64ToWavUrl(data.audioBase64, 24000);
+                const audio = new Audio(audioUrl);
+                activeAudioEl = audio;
+                audio.onended = () => {
+                  if (audioUrl.startsWith('blob:')) URL.revokeObjectURL(audioUrl);
+                  setCoreState('IDLE');
+                };
+                audio.onerror = () => speakWithBrowser(clean);
+                await audio.play();
+                return;
+              }
+            }
+          } catch (_) {
+            // Smooth fallback to upgraded browser voice
+          }
+        }
+
+        speakWithBrowser(clean);
       }
 
       // Speech Recognition
@@ -2374,7 +2512,7 @@
 
         document.getElementById('toggle-voice-btn').addEventListener('click', () => {
           state.voiceEnabled = !state.voiceEnabled;
-          if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+          if (!state.voiceEnabled) stopAllSpeech();
           playSfx('click');
           syncControlButtons();
           saveState();
@@ -2563,6 +2701,8 @@
           document.getElementById('voice-rate-val').textContent = `${state.voiceRate.toFixed(2)}x`;
           document.getElementById('voice-pitch-input').value = String(state.voicePitch);
           document.getElementById('voice-pitch-val').textContent = state.voicePitch.toFixed(2);
+          document.getElementById('ai-voice-select').value = state.aiVoice || 'Puck';
+          populateVoiceSelect();
           modal.classList.remove('hidden');
           modal.classList.add('flex');
         };
@@ -2582,15 +2722,31 @@
           document.getElementById('voice-pitch-val').textContent = parseFloat(e.target.value).toFixed(2);
         });
 
+        document.getElementById('test-voice-btn').addEventListener('click', () => {
+          state.aiVoice = document.getElementById('ai-voice-select').value || 'Puck';
+          state.deviceVoice = document.getElementById('device-voice-select').value || 'auto';
+          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.0;
+          state.voicePitch = parseFloat(document.getElementById('voice-pitch-input').value) || 0.98;
+          state.voiceEnabled = true;
+          syncControlButtons();
+          speakText(
+            state.protocol === 'combat'
+              ? 'Norman combat voice online. Ready for orders.'
+              : 'Hey! This is Norman. My new voice is online and sounding much smoother.'
+          );
+        });
+
         document.getElementById('save-settings-btn').addEventListener('click', () => {
           state.apiKey = document.getElementById('api-key-input').value.trim();
-          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.02;
-          state.voicePitch = parseFloat(document.getElementById('voice-pitch-input').value) || 1.0;
+          state.aiVoice = document.getElementById('ai-voice-select').value || 'Puck';
+          state.deviceVoice = document.getElementById('device-voice-select').value || 'auto';
+          state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.0;
+          state.voicePitch = parseFloat(document.getElementById('voice-pitch-input').value) || 0.98;
           saveState();
           syncControlButtons();
           playSfx('reply');
           closeModal();
-          showToast('Configuration saved', 'success');
+          showToast('Voice & configuration saved', 'success');
         });
 
         document.getElementById('clear-api-key-btn').addEventListener('click', () => {
