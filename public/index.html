@@ -427,6 +427,9 @@
               <span>CORE: <strong id="core-status-label" class="hud-text-primary">READY // DRAG TO ROTATE • PINCH TO ZOOM</strong></span>
             </div>
             <div class="flex items-center gap-1.5">
+              <button id="orb-datacenter-btn" type="button" class="hud-btn px-2 h-7 rounded-md flex items-center gap-1 text-[10px] font-mono-hud" title="Zoom Into Main Data Center">
+                <i data-lucide="database" class="w-3 h-3"></i> Data Core
+              </button>
               <button id="orb-zoom-out" type="button" class="hud-btn w-7 h-7 rounded-md flex items-center justify-center text-xs" title="Zoom Out">
                 <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
               </button>
@@ -440,7 +443,7 @@
           </div>
 
           <!-- Interactive 3D Stage -->
-          <div id="orb-stage" class="relative w-full h-64 sm:h-72 lg:h-80 rounded-lg overflow-hidden bg-[#040201] border border-white/10">
+          <div id="orb-stage" class="relative w-full h-72 sm:h-80 lg:h-96 rounded-lg overflow-hidden bg-[#030100] border border-white/10">
             <div id="orb-webgl-mount" class="w-full h-full"></div>
 
             <!-- 3D Projected Internal Data Nodes (visible when zoomed in) -->
@@ -849,6 +852,10 @@
       // =========================================================
       let rankedVoices = [];
       let activeAudioEl = null;
+      let speechAnalyser = null;
+      let speechFreqData = null;
+      let speechBoundaryBoost = 0;
+      let liveVoiceLevel = 0;
 
       function scoreVoice(v, forCombat = false) {
         const name = (v.name || '').toLowerCase();
@@ -942,9 +949,10 @@
           if (chosen) utter.voice = chosen;
           utter.rate = isCombat ? Math.max(0.86, state.voiceRate - 0.08) : state.voiceRate;
           utter.pitch = isCombat ? 0.78 : state.voicePitch;
-          utter.onstart = () => setCoreState('SPEAKING');
-          utter.onend = () => setCoreState('IDLE');
-          utter.onerror = () => setCoreState('IDLE');
+          utter.onstart = () => { setCoreState('SPEAKING'); speechBoundaryBoost = 0.85; };
+          utter.onboundary = () => { speechBoundaryBoost = 1.0; };
+          utter.onend = () => { setCoreState('IDLE'); speechBoundaryBoost = 0; };
+          utter.onerror = () => { setCoreState('IDLE'); speechBoundaryBoost = 0; };
           window.speechSynthesis.speak(utter);
         } catch (_) {
           setCoreState('IDLE');
@@ -985,12 +993,27 @@
                   ? `data:${data.mimeType};base64,${data.audioBase64}`
                   : pcmBase64ToWavUrl(data.audioBase64, 24000);
                 const audio = new Audio(audioUrl);
+                audio.crossOrigin = 'anonymous';
                 activeAudioEl = audio;
+                try {
+                  const ctx = ensureAudio();
+                  if (ctx) {
+                    const source = ctx.createMediaElementSource(audio);
+                    speechAnalyser = ctx.createAnalyser();
+                    speechAnalyser.fftSize = 128;
+                    speechFreqData = new Uint8Array(speechAnalyser.frequencyBinCount);
+                    source.connect(speechAnalyser);
+                    speechAnalyser.connect(ctx.destination);
+                  }
+                } catch (_) {
+                  speechAnalyser = null;
+                }
                 audio.onended = () => {
+                  speechAnalyser = null;
                   if (audioUrl.startsWith('blob:')) URL.revokeObjectURL(audioUrl);
                   setCoreState('IDLE');
                 };
-                audio.onerror = () => speakWithBrowser(clean);
+                audio.onerror = () => { speechAnalyser = null; speakWithBrowser(clean); };
                 await audio.play();
                 return;
               }
@@ -1147,24 +1170,25 @@
       const teleCanvas = document.getElementById('telemetry-canvas');
       const teleCtx = teleCanvas.getContext('2d');
 
-      let scene, camera, renderer, orbGroup;
+      let scene, camera, renderer, orbGroup, outerFieldGroup;
       let coreMaterials = [];
       let secondaryMaterials = [];
       let glowSpriteMaterial = null;
+      let coreSprite = null;
       let coreInnerMesh = null;
       let gyroRings = [];
       let webglReady = false;
 
       // Interactive rotation & zoom state
       const orbCtrl = {
-        rotX: 0.25,
-        rotY: 0.4,
+        rotX: 0.22,
+        rotY: 0.45,
         velX: 0,
-        velY: 0.004,
-        targetDist: 5.4,
-        dist: 5.4,
-        minDist: 1.9,
-        maxDist: 8.2,
+        velY: 0.0038,
+        targetDist: 5.2,
+        dist: 5.2,
+        minDist: 1.7,
+        maxDist: 8.4,
         dragging: false,
         lastX: 0,
         lastY: 0,
@@ -1172,57 +1196,93 @@
         pulse: 0
       };
 
-      // Internal 3D Information Nodes revealed on zoom-in
+      // Rich Main Data-Center Internal 3D Information Nodes (10 live clusters!)
       const internalNodes = [
         {
           id: 'engine',
-          pos: new THREE.Vector3(0.95, 0.55, 0.75),
+          pos: new THREE.Vector3(1.05, 0.62, 0.72),
           title: 'NEURAL ENGINE',
-          getVal: () => (state.apiKey ? 'Gemini Direct' : canUseServerProxy() ? 'Gemini 3.5 Lite' : 'Local Engine'),
-          getDesc: () => `Active reasoning backend: ${state.apiKey ? 'Personal Gemini key' : canUseServerProxy() ? 'Public /api/chat proxy (Gemini 3.5 Flash Lite)' : 'Built-in local core'}.`
+          getVal: () => (state.apiKey ? 'Gemini Direct' : canUseServerProxy() ? 'Gemini 3.5 Lite' : 'Local Core'),
+          getDesc: () => `Primary AI reasoning engine: ${state.apiKey ? 'Personal Gemini API Key' : canUseServerProxy() ? 'Public /api/chat Serverless Proxy (Gemini 3.5 Flash Lite)' : 'Local Neural Engine'}. Last response latency: ${document.getElementById('metric-latency').textContent}.`
         },
         {
           id: 'protocol',
-          pos: new THREE.Vector3(-1.05, 0.4, 0.6),
-          title: 'BEHAVIOR MODE',
-          getVal: () => (state.protocol === 'combat' ? 'COMBAT (SERIOUS)' : state.protocol === 'stealth' ? 'STEALTH' : 'NORMAL (FRIENDLY)'),
+          pos: new THREE.Vector3(-1.12, 0.5, 0.62),
+          title: 'PROTOCOL CORE',
+          getVal: () => (state.protocol === 'combat' ? 'COMBAT // ALERT' : state.protocol === 'stealth' ? 'STEALTH' : 'NORMAL // CHILL'),
           getDesc: () =>
             state.protocol === 'combat'
-              ? 'Combat Mode active: serious tactical tone, deep voice pitch, red alert visuals.'
+              ? 'Combat Mode active: serious tactical personality, Charon deep voice, high-alert crimson matrix.'
               : state.protocol === 'stealth'
-              ? 'Stealth Mode active: low-signature emerald HUD and concise replies.'
-              : 'Normal Mode active: cool, smart, friendly everyday AI personality.'
+              ? 'Stealth Mode active: low-signature emerald telemetry and concise outputs.'
+              : 'Normal Mode active: cool, smart, friendly everyday AI companion.'
         },
         {
           id: 'memory',
-          pos: new THREE.Vector3(0.45, -0.95, 0.65),
+          pos: new THREE.Vector3(0.55, -1.02, 0.68),
           title: 'MEMORY MATRIX',
-          getVal: () => `${Object.keys(state.memory).length} STORED`,
+          getVal: () => `${Object.keys(state.memory).length} RECORDS`,
           getDesc: () => {
-            const keys = Object.keys(state.memory);
-            return keys.length ? `Saved memory keys: ${keys.join(', ')}.` : 'No custom facts saved yet. Tell Norman "remember my name is ..."';
+            const entries = Object.entries(state.memory);
+            return entries.length
+              ? `Stored facts: ${entries.map(([k, v]) => `${k}: ${v}`).join(' | ')}.`
+              : 'No custom facts stored yet. Tell Norman "remember my name is ..." to populate this cluster.';
           }
         },
         {
           id: 'tasks',
-          pos: new THREE.Vector3(-0.75, -0.75, -0.55),
-          title: 'ACTIVE TASKS',
-          getVal: () => `${state.tasks.filter(t => !t.done).length} OPEN`,
-          getDesc: () => `${state.tasks.filter(t => !t.done).length} open task(s) and ${state.tasks.filter(t => t.done).length} completed in your queue.`
+          pos: new THREE.Vector3(-0.82, -0.85, -0.58),
+          title: 'TASK QUEUE',
+          getVal: () => `${state.tasks.filter(t => !t.done).length} OPEN / ${state.tasks.length}`,
+          getDesc: () => {
+            const open = state.tasks.filter(t => !t.done).map(t => t.text).slice(0, 3);
+            return open.length ? `Top active objectives: ${open.join(' • ')}.` : 'All tasks completed!';
+          }
+        },
+        {
+          id: 'timers',
+          pos: new THREE.Vector3(1.18, -0.35, -0.52),
+          title: 'CHRONO ENGINE',
+          getVal: () => (state.timers.length ? `${state.timers.length} ACTIVE` : 'STANDBY'),
+          getDesc: () =>
+            state.timers.length
+              ? `Active timers: ${state.timers.map(t => `${t.label} (${formatDuration(t.remaining)})`).join(', ')}.`
+              : 'No running countdowns. Say "set a timer for 5 minutes" to arm a timer.'
         },
         {
           id: 'voice',
-          pos: new THREE.Vector3(0.1, 1.08, -0.55),
-          title: 'VOCAL SYNTH',
-          getVal: () => (state.voiceEnabled ? (state.protocol === 'combat' ? 'DEEP TACTICAL' : 'WARM MODERN') : 'MUTED'),
-          getDesc: () => `Voice output is ${state.voiceEnabled ? 'ON' : 'MUTED'}. Pitch: ${state.protocol === 'combat' ? '0.76 (Deep)' : state.voicePitch.toFixed(2)}.`
+          pos: new THREE.Vector3(0.08, 1.15, -0.45),
+          title: 'AUDIO / TTS CORE',
+          getVal: () => (state.voiceEnabled ? (state.protocol === 'combat' ? 'CHARON (DEEP)' : (state.aiVoice || 'PUCK').toUpperCase()) : 'MUTED'),
+          getDesc: () => `Voice output: ${state.voiceEnabled ? 'ACTIVE' : 'MUTED'} • Studio Voice: ${state.protocol === 'combat' ? 'Charon (Combat)' : state.aiVoice} • Live Vocal Amplitude: ${Math.round(liveVoiceLevel * 100)}%.`
+        },
+        {
+          id: 'vision',
+          pos: new THREE.Vector3(-0.22, 0.25, -1.18),
+          title: 'VISION & IMAGINE',
+          getVal: () => 'MULTIMODAL ON',
+          getDesc: () => 'Supports photo uploads (Gemini Vision analysis) and AI image generation via the wand button or "generate an image of..." prompts.'
+        },
+        {
+          id: 'hardware',
+          pos: new THREE.Vector3(-1.2, -0.18, 0.35),
+          title: 'SYSTEM TELEMETRY',
+          getVal: () => `${document.getElementById('metric-power').textContent} • ${navigator.hardwareConcurrency || 8}C`,
+          getDesc: () => `Device Power: ${document.getElementById('metric-power').textContent} | Logical CPU Cores: ${navigator.hardwareConcurrency || 'N/A'} | Uplink: ${navigator.onLine ? 'ONLINE' : 'OFFLINE'}.`
+        },
+        {
+          id: 'comms',
+          pos: new THREE.Vector3(0.68, 0.88, -0.65),
+          title: 'COMMS ARCHIVE',
+          getVal: () => `${state.messages.length} MESSAGES`,
+          getDesc: () => `${state.messages.length} total message(s) logged in this session across user queries, vision uploads, and generated visuals.`
         },
         {
           id: 'core',
           pos: new THREE.Vector3(0.0, 0.0, 0.0),
-          title: 'SYNAPTIC CORE',
+          title: 'MAIN DATA CORE',
           getVal: () => `${state.coreState}`,
-          getDesc: () => `Norman's central 3D neural core is operating nominally at ${(5.4 / orbCtrl.dist).toFixed(1)}x magnification.`
+          getDesc: () => `Norman's central 3D neural data center. Zoom: ${(5.2 / orbCtrl.dist).toFixed(1)}x | Voice Reactivity: ${Math.round(liveVoiceLevel * 100)}% | Tap any surrounding cluster node to inspect live data.`
         }
       ];
 
@@ -1233,13 +1293,28 @@
         c.width = 128;
         c.height = 128;
         const g = c.getContext('2d');
-        const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+        const grad = g.createRadialGradient(64, 64, 1, 64, 64, 64);
         grad.addColorStop(0, innerColor);
-        grad.addColorStop(0.28, midColor);
-        grad.addColorStop(0.65, 'rgba(255, 110, 0, 0.16)');
+        grad.addColorStop(0.24, midColor);
+        grad.addColorStop(0.58, 'rgba(255, 115, 0, 0.18)');
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         g.fillStyle = grad;
         g.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createDataBarTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 16;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 64, 0);
+        grad.addColorStop(0, 'rgba(255,200,80,0)');
+        grad.addColorStop(0.2, 'rgba(255,215,110,0.95)');
+        grad.addColorStop(0.8, 'rgba(255,155,30,0.95)');
+        grad.addColorStop(1, 'rgba(255,140,0,0)');
+        g.fillStyle = grad;
+        g.fillRect(2, 5, 60, 6);
         return new THREE.CanvasTexture(c);
       }
 
@@ -1262,21 +1337,26 @@
           orbGroup = new THREE.Group();
           scene.add(orbGroup);
 
-          const pal = getPalette();
+          outerFieldGroup = new THREE.Group();
+          scene.add(outerFieldGroup);
 
-          // 1. Blazing Central Core + Glow Sprite
-          const coreGeo = new THREE.IcosahedronGeometry(0.46, 2);
+          const pal = getPalette();
+          const spriteTex = createGlowTexture('rgba(255,252,230,1)', 'rgba(255,170,35,0.82)');
+          const barTex = createDataBarTexture();
+
+          // 1. Blazing White-Gold Singularity Core + Dual Corona Sprites
+          const coreGeo = new THREE.IcosahedronGeometry(0.42, 3);
           const coreMat = new THREE.MeshBasicMaterial({
             color: pal.coreHex,
             wireframe: true,
             transparent: true,
-            opacity: 0.9
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending
           });
           coreInnerMesh = new THREE.Mesh(coreGeo, coreMat);
           orbGroup.add(coreInnerMesh);
           secondaryMaterials.push(coreMat);
 
-          const spriteTex = createGlowTexture('rgba(255,250,220,1)', 'rgba(255,160,30,0.75)');
           glowSpriteMaterial = new THREE.SpriteMaterial({
             map: spriteTex,
             color: pal.secondaryHex,
@@ -1284,41 +1364,71 @@
             blending: THREE.AdditiveBlending,
             depthWrite: false
           });
-          const coreSprite = new THREE.Sprite(glowSpriteMaterial);
-          coreSprite.scale.set(2.35, 2.35, 1);
+          coreSprite = new THREE.Sprite(glowSpriteMaterial);
+          coreSprite.scale.set(2.5, 2.5, 1);
           orbGroup.add(coreSprite);
 
-          // 2. Intricate Inner Plasma Filament Knot (gives that fiery tangled center!)
-          const knotGeo = new THREE.TorusKnotGeometry(0.62, 0.035, 96, 8, 3, 5);
-          const knotMat = new THREE.MeshBasicMaterial({
-            color: pal.secondaryHex,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.55,
-            blending: THREE.AdditiveBlending
-          });
-          const knotMesh = new THREE.Mesh(knotGeo, knotMat);
-          orbGroup.add(knotMesh);
-          secondaryMaterials.push(knotMat);
-          gyroRings.push({ mesh: knotMesh, rx: 0.004, ry: -0.007, rz: 0.002 });
+          // 2. Dual Interwoven Inner Plasma Filaments (dense neural core)
+          const knot1 = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(0.58, 0.028, 128, 8, 3, 5),
+            new THREE.MeshBasicMaterial({ color: pal.secondaryHex, wireframe: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
+          );
+          orbGroup.add(knot1);
+          secondaryMaterials.push(knot1.material);
+          gyroRings.push({ mesh: knot1, rx: 0.0045, ry: -0.007, rz: 0.002 });
 
-          // 3. Nested Neural Geodesic Wireframes
-          const shell1Mat = new THREE.MeshBasicMaterial({
-            color: pal.primaryHex,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.24,
-            blending: THREE.AdditiveBlending
-          });
-          const shell1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.38, 2), shell1Mat);
-          orbGroup.add(shell1);
-          coreMaterials.push(shell1Mat);
-          gyroRings.push({ mesh: shell1, rx: -0.0015, ry: 0.0025, rz: 0 });
+          const knot2 = new THREE.Mesh(
+            new THREE.TorusKnotGeometry(0.84, 0.018, 110, 6, 2, 7),
+            new THREE.MeshBasicMaterial({ color: pal.primaryHex, wireframe: true, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending })
+          );
+          orbGroup.add(knot2);
+          coreMaterials.push(knot2.material);
+          gyroRings.push({ mesh: knot2, rx: -0.003, ry: 0.005, rz: -0.002 });
 
-          // 4. Radial Circuit Spikes & Data Architecture (iconic outer edge from reference!)
+          // 3. Multi-Layer Geodesic Data Lattices (inner & outer matrix shells)
+          const shellInnerMat = new THREE.MeshBasicMaterial({ color: pal.secondaryHex, wireframe: true, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending });
+          const shellInner = new THREE.Mesh(new THREE.IcosahedronGeometry(1.12, 2), shellInnerMat);
+          orbGroup.add(shellInner);
+          secondaryMaterials.push(shellInnerMat);
+          gyroRings.push({ mesh: shellInner, rx: 0.002, ry: -0.003, rz: 0.001 });
+
+          const shellOuterMat = new THREE.MeshBasicMaterial({ color: pal.primaryHex, wireframe: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending });
+          const shellOuter = new THREE.Mesh(new THREE.IcosahedronGeometry(1.48, 3), shellOuterMat);
+          orbGroup.add(shellOuter);
+          coreMaterials.push(shellOuterMat);
+          gyroRings.push({ mesh: shellOuter, rx: -0.0014, ry: 0.0022, rz: 0 });
+
+          // 4. Neural Synapse Web: Glowing Cluster Nodes + Interconnecting Filaments
+          const clusterPts = internalNodes.map(n => n.pos);
+          const webPositions = [];
+          for (let i = 0; i < clusterPts.length; i++) {
+            for (let j = i + 1; j < clusterPts.length; j++) {
+              if (clusterPts[i].distanceTo(clusterPts[j]) < 1.95) {
+                webPositions.push(clusterPts[i].x, clusterPts[i].y, clusterPts[i].z);
+                webPositions.push(clusterPts[j].x, clusterPts[j].y, clusterPts[j].z);
+              }
+            }
+          }
+          const webGeo = new THREE.BufferGeometry();
+          webGeo.setAttribute('position', new THREE.Float32BufferAttribute(webPositions, 3));
+          const webMat = new THREE.LineBasicMaterial({ color: pal.secondaryHex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending });
+          orbGroup.add(new THREE.LineSegments(webGeo, webMat));
+          secondaryMaterials.push(webMat);
+
+          // Glowing spheres at each of the 10 Data-Center Cluster Anchors
+          const nodeDotGeo = new THREE.SphereGeometry(0.055, 12, 12);
+          const nodeDotMat = new THREE.MeshBasicMaterial({ color: pal.coreHex, transparent: true, opacity: 0.95 });
+          secondaryMaterials.push(nodeDotMat);
+          clusterPts.forEach(p => {
+            const dot = new THREE.Mesh(nodeDotGeo, nodeDotMat);
+            dot.position.copy(p);
+            orbGroup.add(dot);
+          });
+
+          // 5. Dense Radial Data-Tower Spikes & Circuit Architecture (340 spikes!)
           const spikePositions = [];
           const spikeEndPositions = [];
-          const spikeCount = 220;
+          const spikeCount = 340;
           for (let i = 0; i < spikeCount; i++) {
             const u = Math.random();
             const v = Math.random();
@@ -1327,91 +1437,87 @@
             const dx = Math.sin(phi) * Math.cos(theta);
             const dy = Math.sin(phi) * Math.sin(theta);
             const dz = Math.cos(phi);
-            const rInner = 1.25 + Math.random() * 0.22;
-            const rOuter = rInner + 0.14 + Math.random() * 0.42;
+            const rInner = 1.18 + Math.random() * 0.34;
+            const rOuter = rInner + 0.14 + Math.random() * 0.52;
             spikePositions.push(dx * rInner, dy * rInner, dz * rInner);
             spikePositions.push(dx * rOuter, dy * rOuter, dz * rOuter);
             spikeEndPositions.push(dx * rOuter, dy * rOuter, dz * rOuter);
           }
           const spikeGeo = new THREE.BufferGeometry();
           spikeGeo.setAttribute('position', new THREE.Float32BufferAttribute(spikePositions, 3));
-          const spikeMat = new THREE.LineBasicMaterial({
-            color: pal.primaryHex,
-            transparent: true,
-            opacity: 0.52,
-            blending: THREE.AdditiveBlending
-          });
+          const spikeMat = new THREE.LineBasicMaterial({ color: pal.primaryHex, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending });
           orbGroup.add(new THREE.LineSegments(spikeGeo, spikeMat));
           coreMaterials.push(spikeMat);
 
-          // Bright data tips on radial spikes
           const tipGeo = new THREE.BufferGeometry();
           tipGeo.setAttribute('position', new THREE.Float32BufferAttribute(spikeEndPositions, 3));
-          const tipMat = new THREE.PointsMaterial({
-            color: pal.secondaryHex,
-            size: 0.065,
-            map: spriteTex,
-            transparent: true,
-            opacity: 0.9,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          });
+          const tipMat = new THREE.PointsMaterial({ color: pal.secondaryHex, size: 0.068, map: spriteTex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
           orbGroup.add(new THREE.Points(tipGeo, tipMat));
           secondaryMaterials.push(tipMat);
 
-          // 5. Segmented Glowing Holographic Orbital Arcs
+          // 6. 9 Segmented Holographic Radar & Orbital Data Rings
           const ringConfigs = [
-            { r: 1.52, tube: 0.016, arc: Math.PI * 1.45, tiltX: 0.6, tiltY: 0.3, speed: 0.005 },
-            { r: 1.66, tube: 0.012, arc: Math.PI * 1.2, tiltX: -0.9, tiltY: 0.7, speed: -0.004 },
-            { r: 1.78, tube: 0.018, arc: Math.PI * 0.95, tiltX: 1.2, tiltY: -0.5, speed: 0.0035 },
-            { r: 1.12, tube: 0.02, arc: Math.PI * 1.65, tiltX: 0.25, tiltY: 1.1, speed: -0.006 },
-            { r: 1.88, tube: 0.01, arc: Math.PI * 1.1, tiltX: -0.4, tiltY: -0.9, speed: 0.0025 }
+            { r: 1.05, tube: 0.018, arc: Math.PI * 1.6, tiltX: 0.25, tiltY: 1.1, speed: -0.006 },
+            { r: 1.32, tube: 0.014, arc: Math.PI * 1.3, tiltX: 1.4, tiltY: 0.2, speed: 0.0055 },
+            { r: 1.54, tube: 0.016, arc: Math.PI * 1.45, tiltX: 0.6, tiltY: 0.3, speed: 0.0045 },
+            { r: 1.68, tube: 0.012, arc: Math.PI * 1.15, tiltX: -0.9, tiltY: 0.7, speed: -0.004 },
+            { r: 1.82, tube: 0.018, arc: Math.PI * 0.95, tiltX: 1.15, tiltY: -0.5, speed: 0.0035 },
+            { r: 1.96, tube: 0.01, arc: Math.PI * 1.5, tiltX: -0.35, tiltY: -0.85, speed: 0.0028 },
+            { r: 2.12, tube: 0.014, arc: Math.PI * 0.85, tiltX: 0.15, tiltY: 0.1, speed: -0.0024 },
+            { r: 2.24, tube: 0.008, arc: Math.PI * 1.35, tiltX: -1.1, tiltY: 0.4, speed: 0.002 }
           ];
           ringConfigs.forEach(cfg => {
-            const g = new THREE.TorusGeometry(cfg.r, cfg.tube, 8, 72, cfg.arc);
-            const m = new THREE.MeshBasicMaterial({
-              color: pal.primaryHex,
-              transparent: true,
-              opacity: 0.72,
-              blending: THREE.AdditiveBlending
-            });
+            const g = new THREE.TorusGeometry(cfg.r, cfg.tube, 8, 84, cfg.arc);
+            const m = new THREE.MeshBasicMaterial({ color: pal.primaryHex, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending });
             const mesh = new THREE.Mesh(g, m);
             mesh.rotation.set(cfg.tiltX, cfg.tiltY, Math.random() * Math.PI);
             orbGroup.add(mesh);
             coreMaterials.push(m);
-            gyroRings.push({ mesh, rx: cfg.speed * 0.4, ry: cfg.speed, rz: cfg.speed * 0.3 });
+            gyroRings.push({ mesh, rx: cfg.speed * 0.35, ry: cfg.speed, rz: cfg.speed * 0.25 });
           });
 
-          // 6. Dense Synaptic Particle Cloud (golden energy dust & neural clusters)
-          const pCount = 950;
+          // 7. Dense Synaptic Particle Cloud (1,600 golden data sparks!)
+          const pCount = 1600;
           const pPos = new Float32Array(pCount * 3);
           for (let i = 0; i < pCount; i++) {
             const u = Math.random();
             const v = Math.random();
             const theta = 2 * Math.PI * u;
             const phi = Math.acos(2 * v - 1);
-            // Cluster heavily near inner core + outer neural shell
             const layer = Math.random();
-            const r = layer < 0.25 ? 0.35 + Math.random() * 0.55 : layer < 0.8 ? 1.18 + Math.random() * 0.52 : 1.7 + Math.random() * 0.45;
+            const r = layer < 0.22 ? 0.32 + Math.random() * 0.65 : layer < 0.72 ? 1.15 + Math.random() * 0.65 : 1.75 + Math.random() * 0.62;
             pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
             pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
             pPos[i * 3 + 2] = r * Math.cos(phi);
           }
           const pGeo = new THREE.BufferGeometry();
           pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-          const pMat = new THREE.PointsMaterial({
-            color: pal.primaryHex,
-            size: 0.075,
-            map: spriteTex,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          });
+          const pMat = new THREE.PointsMaterial({ color: pal.primaryHex, size: 0.072, map: spriteTex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
           const pCloud = new THREE.Points(pGeo, pMat);
           orbGroup.add(pCloud);
           coreMaterials.push(pMat);
           gyroRings.push({ mesh: pCloud, rx: 0.0008, ry: -0.0018, rz: 0 });
+
+          // 8. Surrounding Ultron-Style Floating Horizontal Data Bars (like the reference monitor!)
+          const barMat = new THREE.SpriteMaterial({
+            map: barTex,
+            color: pal.secondaryHex,
+            transparent: true,
+            opacity: 0.62,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          secondaryMaterials.push(barMat);
+          for (let i = 0; i < 95; i++) {
+            const sp = new THREE.Sprite(barMat);
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 2.0 + Math.random() * 2.4;
+            const y = (Math.random() - 0.5) * 3.4;
+            sp.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad - 0.4);
+            const sw = 0.14 + Math.random() * 0.32;
+            sp.scale.set(sw, 0.035 + Math.random() * 0.025, 1);
+            outerFieldGroup.add(sp);
+          }
 
           // Build DOM tags for internal nodes
           nodesLayer.innerHTML = '';
@@ -1540,13 +1646,18 @@
           playSfx('zoom');
           setOrbZoom(orbCtrl.targetDist + 1.0);
         });
+        document.getElementById('orb-datacenter-btn').addEventListener('click', () => {
+          playSfx('zoom');
+          orbCtrl.targetDist = 2.45;
+          showToast('Data Center Matrix open — tap any glowing node to inspect!', 'info');
+        });
         document.getElementById('orb-reset-btn').addEventListener('click', () => {
           playSfx('click');
           orbCtrl.rotX = 0.25;
           orbCtrl.rotY = 0.4;
           orbCtrl.velX = 0;
           orbCtrl.velY = 0.004;
-          orbCtrl.targetDist = 5.4;
+          orbCtrl.targetDist = 5.2;
           document.getElementById('node-inspector').classList.add('hidden');
         });
         document.getElementById('inspector-close').addEventListener('click', () => {
@@ -1605,12 +1716,35 @@
           orbGroup.rotation.x = orbCtrl.rotX;
           orbGroup.rotation.y = orbCtrl.rotY;
 
-          // Breathing & speaking pulse
-          const breath =
-            1 +
-            Math.sin(t * 2.5 * speedMult) * (state.coreState === 'SPEAKING' ? 0.065 : 0.025) +
-            orbCtrl.pulse * 0.1;
-          orbGroup.scale.setScalar(breath);
+          // Real-time audio-reactive voice amplitude (AnalyserNode for Studio TTS, syllable envelope for Browser TTS)
+          let targetVoice = 0;
+          if (state.coreState === 'SPEAKING') {
+            if (speechAnalyser && speechFreqData) {
+              speechAnalyser.getByteFrequencyData(speechFreqData);
+              let sum = 0;
+              for (let i = 0; i < speechFreqData.length; i++) sum += speechFreqData[i];
+              targetVoice = Math.min(1, (sum / (speechFreqData.length * 110)));
+            } else {
+              speechBoundaryBoost *= 0.88;
+              const syllable = Math.abs(Math.sin(t * 14.5) * Math.cos(t * 6.3)) * 0.65;
+              targetVoice = Math.min(1, 0.22 + syllable + speechBoundaryBoost * 0.55);
+            }
+          }
+          liveVoiceLevel += (targetVoice - liveVoiceLevel) * 0.24;
+
+          // Dynamic orb size reaction while speaking!
+          const idleBreath = Math.sin(t * 2.4 * speedMult) * 0.022;
+          const voiceScale = liveVoiceLevel * 0.28;
+          const totalScale = 1 + idleBreath + voiceScale + orbCtrl.pulse * 0.1;
+          orbGroup.scale.setScalar(totalScale);
+
+          if (coreSprite) {
+            const flare = 2.5 + liveVoiceLevel * 1.45 + orbCtrl.pulse * 0.5;
+            coreSprite.scale.set(flare, flare, 1);
+          }
+          if (outerFieldGroup) {
+            outerFieldGroup.rotation.y += (0.0012 + liveVoiceLevel * 0.008) * speedMult;
+          }
 
           if (coreInnerMesh) {
             coreInnerMesh.rotation.y += 0.012 * speedMult;
@@ -1625,10 +1759,10 @@
           renderer.render(scene, camera);
 
           // Update Zoom Telemetry & Internal 3D Data Nodes
-          const zoomFactor = 5.4 / orbCtrl.dist;
+          const zoomFactor = 5.2 / orbCtrl.dist;
           document.getElementById('metric-zoom').textContent = `${zoomFactor.toFixed(1)}x`;
 
-          const showNodes = zoomFactor >= 1.32;
+          const showNodes = zoomFactor >= 1.24;
           const banner = document.getElementById('deep-scan-banner');
           const hint = document.getElementById('orb-hint');
           banner.style.opacity = showNodes ? '1' : '0';
@@ -1655,7 +1789,7 @@
             const inFront = tempVec.z < 1 && sx > 36 && sx < stageW - 36 && sy > 36 && sy < stageH - 28;
             if (inFront) {
               const depthFade = Math.max(0.45, Math.min(1, (1.15 - tempVec.z) * 1.4));
-              const zoomFade = Math.min(1, (zoomFactor - 1.32) / 0.45);
+              const zoomFade = Math.min(1, (zoomFactor - 1.24) / 0.4);
               el.style.left = `${sx}px`;
               el.style.top = `${sy}px`;
               el.style.opacity = String((depthFade * zoomFade).toFixed(2));
