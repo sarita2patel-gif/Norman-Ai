@@ -404,6 +404,10 @@
               <span class="flex items-center gap-2"><i data-lucide="timer" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Start 2-Min Timer</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Generate an image of a futuristic golden glowing city at night">
+              <span class="flex items-center gap-2"><i data-lucide="image-plus" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Generate AI Image</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
+            </button>
             <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Generate a secure 20-character password">
               <span class="flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Generate Password</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
@@ -488,19 +492,40 @@
 
           <div id="chat-feed" class="flex-1 overflow-y-auto hud-scroll p-4 space-y-3"></div>
 
-          <form id="command-form" class="p-3 border-t border-white/10 bg-black/40 flex items-center gap-2">
-            <button id="mic-btn" type="button" class="hud-btn w-10 h-10 rounded-lg flex items-center justify-center shrink-0" title="Voice Input">
+          <!-- Pending Uploaded Image Preview -->
+          <div id="upload-preview-bar" class="hidden px-3 pt-2.5 pb-1 border-t border-white/10 bg-black/50 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="upload-preview-thumb" src="" alt="Uploaded preview" class="w-11 h-11 rounded-lg object-cover border hud-border-primary shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[11px] font-mono-hud hud-text-primary truncate">IMAGE ATTACHED</div>
+                <div id="upload-preview-name" class="text-[11px] text-stone-400 truncate">Ready for Norman Vision</div>
+              </div>
+            </div>
+            <button id="clear-upload-btn" type="button" class="hud-btn w-7 h-7 rounded-md flex items-center justify-center text-xs shrink-0" title="Remove image">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <form id="command-form" class="p-3 border-t border-white/10 bg-black/40 flex items-center gap-1.5 sm:gap-2">
+            <input id="image-file-input" type="file" accept="image/*" class="hidden" />
+            <button id="mic-btn" type="button" class="hud-btn w-9 h-10 sm:w-10 rounded-lg flex items-center justify-center shrink-0" title="Voice Input">
               <i data-lucide="mic" class="w-4 h-4"></i>
+            </button>
+            <button id="upload-img-btn" type="button" class="hud-btn w-9 h-10 sm:w-10 rounded-lg flex items-center justify-center shrink-0" title="Upload Image to Analyze">
+              <i data-lucide="image" class="w-4 h-4"></i>
+            </button>
+            <button id="gen-img-btn" type="button" class="hud-btn w-9 h-10 sm:w-10 rounded-lg flex items-center justify-center shrink-0" title="Toggle Image Generation Mode">
+              <i data-lucide="wand-sparkles" class="w-4 h-4"></i>
             </button>
             <input
               id="command-input"
               type="text"
               autocomplete="off"
-              placeholder="Talk to Norman — ask anything, set timers, manage tasks..."
-              class="flex-1 bg-black/55 border border-white/15 focus:border-amber-400/75 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-stone-400 outline-none transition"
+              placeholder="Talk to Norman — ask, upload a photo, or say 'generate an image of...'"
+              class="flex-1 min-w-0 bg-black/55 border border-white/15 focus:border-amber-400/75 rounded-lg px-3 py-2.5 text-sm text-white placeholder-stone-400 outline-none transition"
             />
-            <button id="send-btn" type="submit" class="hud-btn hud-btn-active px-4 h-10 rounded-lg font-mono-hud text-xs font-bold tracking-wider flex items-center gap-1.5 shrink-0">
-              <span>SEND</span>
+            <button id="send-btn" type="submit" class="hud-btn hud-btn-active px-3.5 sm:px-4 h-10 rounded-lg font-mono-hud text-xs font-bold tracking-wider flex items-center gap-1.5 shrink-0">
+              <span class="hidden sm:inline">SEND</span>
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
             </button>
           </form>
@@ -644,7 +669,9 @@
         ],
         timers: [],
         memory: {},
-        messages: []
+        messages: [],
+        pendingImage: null, // { dataUrl, base64, mimeType, name }
+        imageGenMode: false
       };
 
       let state = structuredClone(defaultState);
@@ -1570,16 +1597,20 @@
         );
       }
 
-      async function queryGeminiIfConfigured(prompt) {
+      async function queryGeminiIfConfigured(prompt, attachedImage = null) {
         const systemInstruction = buildSystemInstruction();
 
         // Mode A: Public Vercel deployment via /api/chat
         if (!state.apiKey && canUseServerProxy()) {
           try {
+            const payload = { prompt, systemInstruction };
+            if (attachedImage) {
+              payload.image = { mimeType: attachedImage.mimeType, data: attachedImage.base64 };
+            }
             const res = await fetch('/api/chat', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ prompt, systemInstruction })
+              body: JSON.stringify(payload)
             });
             if (res.ok) {
               const data = await res.json();
@@ -1593,6 +1624,10 @@
         if (!state.apiKey) return null;
 
         try {
+          const parts = [{ text: prompt }];
+          if (attachedImage) {
+            parts.push({ inline_data: { mime_type: attachedImage.mimeType, data: attachedImage.base64 } });
+          }
           const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
           const res = await fetch(url, {
             method: 'POST',
@@ -1602,7 +1637,7 @@
             },
             body: JSON.stringify({
               system_instruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: prompt }] }]
+              contents: [{ role: 'user', parts }]
             })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1613,6 +1648,103 @@
           showToast('Live Gemini unreachable — using local core.', 'warn');
           return null;
         }
+      }
+
+      async function generateImageRequest(imagePrompt, attachedImage = null) {
+        // Mode A: Deployed Vercel backend (/api/chat with mode: 'image')
+        if (!state.apiKey && canUseServerProxy()) {
+          try {
+            const payload = { mode: 'image', prompt: imagePrompt };
+            if (attachedImage) {
+              payload.image = { mimeType: attachedImage.mimeType, data: attachedImage.base64 };
+            }
+            const res = await fetch('/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.imageUrl) {
+                return { imageUrl: data.imageUrl, caption: data.reply || `Generated: "${imagePrompt}"` };
+              }
+            }
+          } catch (_) {}
+        }
+
+        // Mode B: Direct personal Gemini key if set
+        if (state.apiKey) {
+          try {
+            const parts = [{ text: imagePrompt }];
+            if (attachedImage) {
+              parts.push({ inline_data: { mime_type: attachedImage.mimeType, data: attachedImage.base64 } });
+            }
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': state.apiKey.trim()
+              },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+              })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const resParts = data?.candidates?.[0]?.content?.parts || [];
+              const imgPart = resParts.find(p => p.inlineData || p.inline_data);
+              const inline = imgPart?.inlineData || imgPart?.inline_data;
+              if (inline && inline.data) {
+                const mime = inline.mimeType || inline.mime_type || 'image/png';
+                return {
+                  imageUrl: `data:${mime};base64,${inline.data}`,
+                  caption: `Generated with Gemini: **"${imagePrompt}"**`
+                };
+              }
+            }
+          } catch (_) {}
+        }
+
+        // Mode C: Free public HTTPS image generation fallback (works everywhere!)
+        const seed = Math.floor(Math.random() * 1000000);
+        const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(imagePrompt)}?width=768&height=768&seed=${seed}&nologo=true`;
+        return {
+          imageUrl: url,
+          caption: state.protocol === 'combat'
+            ? `Visual synthesis complete: **"${imagePrompt}"**.`
+            : `Here's your generated image for **"${imagePrompt}"**!`
+        };
+      }
+
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Failed to read image'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image'));
+            img.onload = () => {
+              const maxDim = 1024;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = c.toDataURL('image/jpeg', 0.82);
+              const base64 = dataUrl.split(',')[1];
+              resolve({ dataUrl, base64, mimeType: 'image/jpeg', name: file.name || 'image.jpg' });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
       }
 
       function safeEvaluateMath(rawExpr) {
@@ -1696,10 +1828,33 @@
         return Array.from(arr, x => chars[x % chars.length]).join('');
       }
 
-      async function processCommand(rawInput) {
+      async function processCommand(rawInput, attachedImage = null) {
         const text = rawInput.trim();
         const lower = text.toLowerCase();
         const isCombat = state.protocol === 'combat';
+
+        // 0. Image Generation intent (via Imagine button or natural phrasing)
+        const genMatch = text.match(/^(?:generate|create|draw|make|paint|render|imagine)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|logo|illustration|artwork|drawing|wallpaper)\s*(?:of\s+)?(.+)$/i);
+        if (state.imageGenMode || genMatch) {
+          const imgPrompt = genMatch ? genMatch[1].trim() : text;
+          if (state.imageGenMode) toggleImageGenMode(false);
+          if (imgPrompt) {
+            const genRes = await generateImageRequest(imgPrompt, attachedImage);
+            return { text: genRes.caption, imageUrl: genRes.imageUrl, isGenerated: true };
+          }
+        }
+
+        // 0b. Uploaded Image Analysis (Vision)
+        if (attachedImage) {
+          const visionPrompt = text || 'Describe and analyze this image clearly.';
+          const liveVision = await queryGeminiIfConfigured(visionPrompt, attachedImage);
+          if (liveVision) return { text: liveVision };
+          return {
+            text: isCombat
+              ? `Image received (**${attachedImage.name}**). Deploy on your Vercel site or add a Gemini key in Config to run live vision analysis.`
+              : `Got your image (**${attachedImage.name}**)! On your live Vercel website (or with a Gemini key in **Config**), I analyze uploaded photos directly with Gemini Vision.`
+          };
+        }
 
         // 1. Mode switching
         if (/\b(combat|red|tactical)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|enter|combat mode/i.test(lower)) {
@@ -1886,9 +2041,16 @@
       // =========================================================
       // 7. CHAT, TASKS, TIMERS, MEMORY UI
       // =========================================================
-      function appendMessage(role, content) {
+      function appendMessage(role, content, extra = {}) {
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        state.messages.push({ id: Date.now() + Math.random(), role, content, time });
+        state.messages.push({
+          id: Date.now() + Math.random(),
+          role,
+          content,
+          time,
+          imageUrl: extra.imageUrl || null,
+          isGenerated: Boolean(extra.isGenerated)
+        });
         renderChat();
       }
 
@@ -1897,6 +2059,12 @@
         feed.innerHTML = state.messages
           .map(msg => {
             const isNorman = msg.role === 'norman';
+            const imgHtml = msg.imageUrl
+              ? `<div class="mt-2 space-y-1.5">
+                   <img src="${escapeHtml(msg.imageUrl)}" alt="${msg.isGenerated ? 'Generated by Norman' : 'Uploaded image'}" class="max-w-full w-64 sm:w-72 h-auto rounded-lg border hud-border-primary bg-black/50" loading="lazy" />
+                   ${msg.isGenerated ? `<div><a href="${escapeHtml(msg.imageUrl)}" target="_blank" rel="noopener noreferrer" download="norman-image.png" class="inline-flex items-center gap-1 text-[11px] font-mono-hud hud-text-primary hover:underline">Open / Save Full Image ↗</a></div>` : ''}
+                 </div>`
+              : '';
             return `
               <div class="flex flex-col ${isNorman ? 'items-start' : 'items-end'}">
                 <div class="flex items-center gap-2 mb-1 text-[10px] font-mono-hud text-stone-400">
@@ -1904,7 +2072,8 @@
                   <span>${msg.time}</span>
                 </div>
                 <div class="max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${isNorman ? 'msg-bubble-norman text-stone-100' : 'msg-bubble-user text-stone-100'}">
-                  ${formatMessageHtml(msg.content)}
+                  ${msg.content ? formatMessageHtml(msg.content) : ''}
+                  ${imgHtml}
                 </div>
               </div>
             `;
@@ -1913,24 +2082,48 @@
         feed.scrollTop = feed.scrollHeight;
       }
 
+      function clearPendingUpload() {
+        state.pendingImage = null;
+        document.getElementById('upload-preview-bar').classList.add('hidden');
+        document.getElementById('upload-preview-thumb').src = '';
+        document.getElementById('image-file-input').value = '';
+      }
+
+      function toggleImageGenMode(forceVal) {
+        state.imageGenMode = typeof forceVal === 'boolean' ? forceVal : !state.imageGenMode;
+        const btn = document.getElementById('gen-img-btn');
+        const input = document.getElementById('command-input');
+        btn.classList.toggle('hud-btn-active', state.imageGenMode);
+        input.placeholder = state.imageGenMode
+          ? 'Describe the image you want Norman to generate...'
+          : "Talk to Norman — ask, upload a photo, or say 'generate an image of...'";
+      }
+
       async function handleUserCommand(rawText) {
         const clean = rawText.trim();
-        if (!clean) return;
+        const attached = state.pendingImage;
+        if (!clean && !attached) return;
+
         playSfx('send');
-        appendMessage('user', clean);
+        appendMessage('user', clean || 'Analyze this image', { imageUrl: attached ? attached.dataUrl : null });
+        if (attached) clearPendingUpload();
         setCoreState('THINKING');
         orbCtrl.pulse = 1.0;
 
         const t0 = performance.now();
         await new Promise(r => setTimeout(r, state.apiKey || canUseServerProxy() ? 60 : 220));
-        const reply = await processCommand(clean);
+        const res = await processCommand(clean, attached);
+        const replyText = typeof res === 'string' ? res : (res?.text || '');
+        const replyImg = typeof res === 'object' && res ? res.imageUrl : null;
+        const isGen = typeof res === 'object' && res ? Boolean(res.isGenerated) : false;
+
         const elapsed = Math.max(4, Math.round(performance.now() - t0));
         document.getElementById('metric-latency').textContent = `${elapsed} ms`;
 
         playSfx('reply');
-        appendMessage('norman', reply);
-        if (state.voiceEnabled) {
-          speakText(reply);
+        appendMessage('norman', replyText, { imageUrl: replyImg, isGenerated: isGen });
+        if (state.voiceEnabled && replyText) {
+          speakText(replyText);
         } else {
           setCoreState('IDLE');
         }
@@ -2204,9 +2397,43 @@
           e.preventDefault();
           const input = document.getElementById('command-input');
           const val = input.value.trim();
-          if (!val) return;
+          if (!val && !state.pendingImage) return;
           input.value = '';
           handleUserCommand(val);
+        });
+
+        document.getElementById('upload-img-btn').addEventListener('click', () => {
+          playSfx('click');
+          document.getElementById('image-file-input').click();
+        });
+
+        document.getElementById('image-file-input').addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const compressed = await compressImageFile(file);
+            state.pendingImage = compressed;
+            document.getElementById('upload-preview-thumb').src = compressed.dataUrl;
+            document.getElementById('upload-preview-name').textContent = compressed.name;
+            document.getElementById('upload-preview-bar').classList.remove('hidden');
+            showToast('Image ready — ask Norman anything about it!', 'success');
+          } catch (_) {
+            showToast('Could not read that image file.', 'warn');
+          }
+        });
+
+        document.getElementById('clear-upload-btn').addEventListener('click', () => {
+          playSfx('click');
+          clearPendingUpload();
+        });
+
+        document.getElementById('gen-img-btn').addEventListener('click', () => {
+          playSfx('click');
+          toggleImageGenMode();
+          if (state.imageGenMode) {
+            showToast('Image Generation Mode ON — type what to create!', 'info');
+            document.getElementById('command-input').focus();
+          }
         });
 
         document.getElementById('mic-btn').addEventListener('click', () => {
