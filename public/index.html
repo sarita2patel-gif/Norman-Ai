@@ -852,6 +852,9 @@
       // =========================================================
       let rankedVoices = [];
       let activeAudioEl = null;
+      let activeTtsAbort = null;
+      let speechToken = 0;
+      let studioTtsAvailable = true;
       let speechAnalyser = null;
       let speechFreqData = null;
       let speechBoundaryBoost = 0;
@@ -899,10 +902,23 @@
       }
 
       function stopAllSpeech() {
+        speechToken++;
+        if (activeTtsAbort) {
+          try { activeTtsAbort.abort(); } catch (_) {}
+          activeTtsAbort = null;
+        }
         if (activeAudioEl) {
-          try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (_) {}
+          try {
+            activeAudioEl.onended = null;
+            activeAudioEl.onerror = null;
+            activeAudioEl.pause();
+            activeAudioEl.removeAttribute('src');
+            activeAudioEl.load();
+          } catch (_) {}
           activeAudioEl = null;
         }
+        speechAnalyser = null;
+        speechBoundaryBoost = 0;
         if ('speechSynthesis' in window) {
           try { window.speechSynthesis.cancel(); } catch (_) {}
         }
@@ -932,7 +948,8 @@
         return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
       }
 
-      function speakWithBrowser(cleanText) {
+      function speakWithBrowser(cleanText, myToken) {
+        if (myToken !== speechToken) return;
         if (!('speechSynthesis' in window)) { setCoreState('IDLE'); return; }
         try {
           window.speechSynthesis.cancel();
@@ -942,26 +959,32 @@
             chosen = rankedVoices.find(v => v.name === state.deviceVoice) || null;
           }
           if (!chosen && rankedVoices.length) {
-            const sorted = [...rankedVoices].sort((a, b) => scoreVoice(b, isCombat) - scoreVoice(a, isCombat));
-            chosen = sorted[0];
+            // Keep one consistent top-ranked voice so it never randomly switches mid-session
+            chosen = rankedVoices[0];
           }
-          const utter = new SpeechSynthesisUtterance(cleanText.slice(0, 460));
+          const utter = new SpeechSynthesisUtterance(cleanText.slice(0, 420));
           if (chosen) utter.voice = chosen;
           utter.rate = isCombat ? Math.max(0.86, state.voiceRate - 0.08) : state.voiceRate;
           utter.pitch = isCombat ? 0.78 : state.voicePitch;
-          utter.onstart = () => { setCoreState('SPEAKING'); speechBoundaryBoost = 0.85; };
-          utter.onboundary = () => { speechBoundaryBoost = 1.0; };
-          utter.onend = () => { setCoreState('IDLE'); speechBoundaryBoost = 0; };
-          utter.onerror = () => { setCoreState('IDLE'); speechBoundaryBoost = 0; };
+          utter.onstart = () => {
+            if (myToken !== speechToken) { window.speechSynthesis.cancel(); return; }
+            setCoreState('SPEAKING');
+            speechBoundaryBoost = 0.85;
+          };
+          utter.onboundary = () => { if (myToken === speechToken) speechBoundaryBoost = 1.0; };
+          utter.onend = () => { if (myToken === speechToken) { setCoreState('IDLE'); speechBoundaryBoost = 0; } };
+          utter.onerror = () => { if (myToken === speechToken) { setCoreState('IDLE'); speechBoundaryBoost = 0; } };
           window.speechSynthesis.speak(utter);
         } catch (_) {
-          setCoreState('IDLE');
+          if (myToken === speechToken) setCoreState('IDLE');
         }
       }
 
       async function speakText(text) {
         if (!state.voiceEnabled) return;
         stopAllSpeech();
+        const myToken = speechToken;
+
         const clean = text
           .replace(/```[\s\S]*?```/g, 'I displayed the code snippet on your screen.')
           .replace(/https?:\/\/\S+/g, '')
@@ -976,17 +999,24 @@
           ? 'Speak in a deep, serious, calm, focused tactical voice.'
           : 'Speak naturally in a cool, warm, friendly, conversational tone.';
 
-        // Try Studio Gemini Neural TTS first when on deployed Vercel proxy
-        if (!state.apiKey && canUseServerProxy()) {
+        // Try Studio Gemini Neural TTS if available on deployed Vercel proxy (with fast 3.5s abort timeout)
+        if (studioTtsAvailable && !state.apiKey && canUseServerProxy()) {
+          const controller = new AbortController();
+          activeTtsAbort = controller;
+          const timer = setTimeout(() => controller.abort(), 3500);
           try {
-            setCoreState('SPEAKING');
             const res = await fetch('/api/chat', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ mode: 'tts', prompt: clean.slice(0, 500), voiceName, style })
+              signal: controller.signal,
+              body: JSON.stringify({ mode: 'tts', prompt: clean.slice(0, 420), voiceName, style })
             });
+            clearTimeout(timer);
+            if (myToken !== speechToken) return;
+
             if (res.ok) {
               const data = await res.json();
+              if (myToken !== speechToken) return;
               if (data && data.audioBase64) {
                 const mime = (data.mimeType || '').toLowerCase();
                 const audioUrl = mime.includes('wav') || mime.includes('mp3') || mime.includes('ogg')
@@ -1000,7 +1030,7 @@
                   if (ctx) {
                     const source = ctx.createMediaElementSource(audio);
                     speechAnalyser = ctx.createAnalyser();
-                    speechAnalyser.fftSize = 128;
+                    speechAnalyser.fftSize = 64;
                     speechFreqData = new Uint8Array(speechAnalyser.frequencyBinCount);
                     source.connect(speechAnalyser);
                     speechAnalyser.connect(ctx.destination);
@@ -1009,21 +1039,36 @@
                   speechAnalyser = null;
                 }
                 audio.onended = () => {
+                  if (myToken !== speechToken) return;
                   speechAnalyser = null;
+                  activeAudioEl = null;
                   if (audioUrl.startsWith('blob:')) URL.revokeObjectURL(audioUrl);
                   setCoreState('IDLE');
                 };
-                audio.onerror = () => { speechAnalyser = null; speakWithBrowser(clean); };
+                audio.onerror = () => {
+                  if (myToken !== speechToken) return;
+                  speechAnalyser = null;
+                  activeAudioEl = null;
+                  speakWithBrowser(clean, myToken);
+                };
+                setCoreState('SPEAKING');
                 await audio.play();
                 return;
               }
+            } else {
+              // Lock off Studio TTS for this session if server says unavailable so voice stays 100% consistent & instant
+              studioTtsAvailable = false;
             }
-          } catch (_) {
-            // Smooth fallback to upgraded browser voice
+          } catch (err) {
+            clearTimeout(timer);
+            if (myToken !== speechToken) return;
+            if (err && err.name !== 'AbortError') studioTtsAvailable = false;
           }
         }
 
-        speakWithBrowser(clean);
+        if (myToken === speechToken) {
+          speakWithBrowser(clean, myToken);
+        }
       }
 
       // Speech Recognition
@@ -1327,8 +1372,8 @@
           camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
           camera.position.set(0, 0, orbCtrl.dist);
 
-          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer = new THREE.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 1.5, alpha: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
           renderer.setSize(w, h);
           renderer.setClearColor(0x000000, 0);
           orbMount.innerHTML = '';
@@ -1345,7 +1390,7 @@
           const barTex = createDataBarTexture();
 
           // 1. Blazing White-Gold Singularity Core + Dual Corona Sprites
-          const coreGeo = new THREE.IcosahedronGeometry(0.42, 3);
+          const coreGeo = new THREE.IcosahedronGeometry(0.42, 2);
           const coreMat = new THREE.MeshBasicMaterial({
             color: pal.coreHex,
             wireframe: true,
@@ -1393,7 +1438,7 @@
           gyroRings.push({ mesh: shellInner, rx: 0.002, ry: -0.003, rz: 0.001 });
 
           const shellOuterMat = new THREE.MeshBasicMaterial({ color: pal.primaryHex, wireframe: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending });
-          const shellOuter = new THREE.Mesh(new THREE.IcosahedronGeometry(1.48, 3), shellOuterMat);
+          const shellOuter = new THREE.Mesh(new THREE.IcosahedronGeometry(1.48, 2), shellOuterMat);
           orbGroup.add(shellOuter);
           coreMaterials.push(shellOuterMat);
           gyroRings.push({ mesh: shellOuter, rx: -0.0014, ry: 0.0022, rz: 0 });
@@ -1415,20 +1460,19 @@
           orbGroup.add(new THREE.LineSegments(webGeo, webMat));
           secondaryMaterials.push(webMat);
 
-          // Glowing spheres at each of the 10 Data-Center Cluster Anchors
-          const nodeDotGeo = new THREE.SphereGeometry(0.055, 12, 12);
-          const nodeDotMat = new THREE.MeshBasicMaterial({ color: pal.coreHex, transparent: true, opacity: 0.95 });
+          // Glowing points at all 10 Data-Center Cluster Anchors (single GPU draw call)
+          const dotPositions = [];
+          clusterPts.forEach(p => dotPositions.push(p.x, p.y, p.z));
+          const nodeDotGeo = new THREE.BufferGeometry();
+          nodeDotGeo.setAttribute('position', new THREE.Float32BufferAttribute(dotPositions, 3));
+          const nodeDotMat = new THREE.PointsMaterial({ color: pal.coreHex, size: 0.16, map: spriteTex, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
           secondaryMaterials.push(nodeDotMat);
-          clusterPts.forEach(p => {
-            const dot = new THREE.Mesh(nodeDotGeo, nodeDotMat);
-            dot.position.copy(p);
-            orbGroup.add(dot);
-          });
+          orbGroup.add(new THREE.Points(nodeDotGeo, nodeDotMat));
 
           // 5. Dense Radial Data-Tower Spikes & Circuit Architecture (340 spikes!)
           const spikePositions = [];
           const spikeEndPositions = [];
-          const spikeCount = 340;
+          const spikeCount = 240;
           for (let i = 0; i < spikeCount; i++) {
             const u = Math.random();
             const v = Math.random();
@@ -1477,7 +1521,7 @@
           });
 
           // 7. Dense Synaptic Particle Cloud (1,600 golden data sparks!)
-          const pCount = 1600;
+          const pCount = 950;
           const pPos = new Float32Array(pCount * 3);
           for (let i = 0; i < pCount; i++) {
             const u = Math.random();
@@ -1498,26 +1542,22 @@
           coreMaterials.push(pMat);
           gyroRings.push({ mesh: pCloud, rx: 0.0008, ry: -0.0018, rz: 0 });
 
-          // 8. Surrounding Ultron-Style Floating Horizontal Data Bars (like the reference monitor!)
-          const barMat = new THREE.SpriteMaterial({
-            map: barTex,
-            color: pal.secondaryHex,
-            transparent: true,
-            opacity: 0.62,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          });
-          secondaryMaterials.push(barMat);
-          for (let i = 0; i < 95; i++) {
-            const sp = new THREE.Sprite(barMat);
+          // 8. Surrounding Ultron-Style Floating Horizontal Data Streaks (batched into 1 fast GPU draw call!)
+          const streakPositions = [];
+          for (let i = 0; i < 110; i++) {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 2.0 + Math.random() * 2.4;
-            const y = (Math.random() - 0.5) * 3.4;
-            sp.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad - 0.4);
-            const sw = 0.14 + Math.random() * 0.32;
-            sp.scale.set(sw, 0.035 + Math.random() * 0.025, 1);
-            outerFieldGroup.add(sp);
+            const rad = 2.0 + Math.random() * 2.3;
+            const cx = Math.cos(ang) * rad;
+            const cy = (Math.random() - 0.5) * 3.2;
+            const cz = Math.sin(ang) * rad - 0.4;
+            const halfLen = 0.08 + Math.random() * 0.18;
+            streakPositions.push(cx - halfLen, cy, cz, cx + halfLen, cy, cz);
           }
+          const streakGeo = new THREE.BufferGeometry();
+          streakGeo.setAttribute('position', new THREE.Float32BufferAttribute(streakPositions, 3));
+          const streakMat = new THREE.LineBasicMaterial({ color: pal.secondaryHex, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending });
+          secondaryMaterials.push(streakMat);
+          outerFieldGroup.add(new THREE.LineSegments(streakGeo, streakMat));
 
           // Build DOM tags for internal nodes
           nodesLayer.innerHTML = '';
@@ -2383,7 +2423,7 @@
         orbCtrl.pulse = 1.0;
 
         const t0 = performance.now();
-        await new Promise(r => setTimeout(r, state.apiKey || canUseServerProxy() ? 60 : 220));
+        if (!state.apiKey && !canUseServerProxy()) await new Promise(r => setTimeout(r, 120));
         const res = await processCommand(clean, attached);
         const replyText = typeof res === 'string' ? res : (res?.text || '');
         const replyImg = typeof res === 'object' && res ? res.imageUrl : null;
@@ -2857,6 +2897,7 @@
         });
 
         document.getElementById('test-voice-btn').addEventListener('click', () => {
+          studioTtsAvailable = true;
           state.aiVoice = document.getElementById('ai-voice-select').value || 'Puck';
           state.deviceVoice = document.getElementById('device-voice-select').value || 'auto';
           state.voiceRate = parseFloat(document.getElementById('voice-rate-input').value) || 1.0;
