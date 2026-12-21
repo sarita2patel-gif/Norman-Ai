@@ -17,7 +17,56 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Prompt or image is required.' });
   }
 
-  // 1. IMAGE GENERATION MODE
+  // 1. STUDIO AI VOICE (GEMINI NEURAL TTS) MODE
+  if (mode === 'tts') {
+    const speakText = prompt.slice(0, 500);
+    const voiceName = String(body.voiceName || 'Puck').trim();
+    const styleNote = String(body.style || 'Speak naturally in a cool, warm, friendly tone.').trim();
+    const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
+
+    for (const model of ttsModels) {
+      try {
+        const ttsUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const upstream = await fetch(ttsUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: `${styleNote}\n\n${speakText}` }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName }
+                }
+              }
+            }
+          })
+        });
+
+        if (upstream.ok) {
+          const data = await upstream.json();
+          const resParts = data?.candidates?.[0]?.content?.parts || [];
+          const audioPart = resParts.find(p => p.inlineData || p.inline_data);
+          const inline = audioPart?.inlineData || audioPart?.inline_data;
+          if (inline && inline.data) {
+            return res.status(200).json({
+              ok: true,
+              audioBase64: inline.data,
+              mimeType: inline.mimeType || inline.mime_type || 'audio/L16;rate=24000',
+              model
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    return res.status(503).json({ error: 'Gemini TTS unavailable; use browser voice fallback.' });
+  }
+
+  // 2. IMAGE GENERATION MODE
   if (mode === 'image') {
     const imgPrompt = prompt || 'futuristic golden glowing holographic orb';
     try {
@@ -58,11 +107,8 @@ module.exports = async function handler(req, res) {
           });
         }
       }
-    } catch (_) {
-      // Fall through to free public image generator fallback
-    }
+    } catch (_) {}
 
-    // Free-tier automatic fallback so image generation always works
     const seed = Math.floor(Math.random() * 1000000);
     const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imgPrompt)}?width=768&height=768&seed=${seed}&nologo=true`;
     return res.status(200).json({
@@ -72,7 +118,7 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // 2. TEXT + VISION (IMAGE UPLOAD) MODE
+  // 3. TEXT + VISION (IMAGE UPLOAD) MODE
   try {
     const parts = [{ text: prompt || 'Analyze this image clearly.' }];
     if (body.image && body.image.data) {
