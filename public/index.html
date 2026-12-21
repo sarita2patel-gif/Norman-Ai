@@ -17,7 +17,7 @@
       --hud-secondary: #ffd166;
       --hud-accent: #ff6b00;
       --hud-bg: #050302;
-      --hud-panel: rgba(16, 10, 5, 0.84);
+      --hud-panel: rgba(14, 9, 4, 0.94);
       --hud-border: rgba(255, 159, 28, 0.28);
       --hud-glow: 0 0 20px rgba(255, 159, 28, 0.34);
     }
@@ -28,7 +28,7 @@
       --hud-secondary: #ff6b35;
       --hud-accent: #ff0033;
       --hud-bg: #0c0203;
-      --hud-panel: rgba(26, 6, 8, 0.86);
+      --hud-panel: rgba(22, 5, 7, 0.95);
       --hud-border: rgba(255, 42, 42, 0.36);
       --hud-glow: 0 0 24px rgba(255, 42, 42, 0.42);
     }
@@ -39,7 +39,7 @@
       --hud-secondary: #34d399;
       --hud-accent: #10b981;
       --hud-bg: #020b07;
-      --hud-panel: rgba(5, 20, 14, 0.84);
+      --hud-panel: rgba(4, 18, 12, 0.94);
       --hud-border: rgba(0, 255, 157, 0.28);
       --hud-glow: 0 0 20px rgba(0, 255, 157, 0.3);
     }
@@ -97,9 +97,7 @@
     .hud-panel {
       background: var(--hud-panel);
       border: 1px solid var(--hud-border);
-      box-shadow: inset 0 0 26px rgba(var(--hud-primary-rgb), 0.06), 0 8px 34px rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      box-shadow: inset 0 0 22px rgba(var(--hud-primary-rgb), 0.06), 0 6px 24px rgba(0, 0, 0, 0.55);
       position: relative;
       transition: border-color 0.35s ease, box-shadow 0.35s ease;
     }
@@ -268,7 +266,7 @@
 </head>
 <body data-protocol="standard" class="antialiased selection:bg-amber-500/30 selection:text-white">
   <div class="hud-backdrop"></div>
-  <div class="hud-scanlines"></div>
+  
   <div id="combat-flash" class="fixed inset-0 z-40 opacity-0 bg-red-600/25"></div>
 
   <div class="relative z-10 min-h-screen flex flex-col max-w-[1600px] mx-auto px-3 sm:px-5 py-3 gap-3">
@@ -999,17 +997,25 @@
           ? 'Speak in a deep, serious, calm, focused tactical voice.'
           : 'Speak naturally in a cool, warm, friendly, conversational tone.';
 
-        // Try Studio Gemini Neural TTS if available on deployed Vercel proxy (with fast 3.5s abort timeout)
-        if (studioTtsAvailable && !state.apiKey && canUseServerProxy()) {
+        // Trim to first ~240 chars at a sentence boundary so Studio AI TTS generates much faster
+        let shortClean = clean;
+        if (shortClean.length > 240) {
+          const cut = shortClean.slice(0, 240);
+          const lastStop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('!'), cut.lastIndexOf('?'));
+          shortClean = lastStop > 80 ? cut.slice(0, lastStop + 1) : cut;
+        }
+
+        // Use Studio Gemini Neural TTS on deployed Vercel site (consistent voice, never flips to old browser voice!)
+        if (!state.apiKey && canUseServerProxy()) {
           const controller = new AbortController();
           activeTtsAbort = controller;
-          const timer = setTimeout(() => controller.abort(), 3500);
+          const timer = setTimeout(() => controller.abort(), 9500);
           try {
             const res = await fetch('/api/chat', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               signal: controller.signal,
-              body: JSON.stringify({ mode: 'tts', prompt: clean.slice(0, 420), voiceName, style })
+              body: JSON.stringify({ mode: 'tts', prompt: shortClean, voiceName, style })
             });
             clearTimeout(timer);
             if (myToken !== speechToken) return;
@@ -1049,25 +1055,24 @@
                   if (myToken !== speechToken) return;
                   speechAnalyser = null;
                   activeAudioEl = null;
-                  speakWithBrowser(clean, myToken);
+                  setCoreState('IDLE');
                 };
                 setCoreState('SPEAKING');
                 await audio.play();
                 return;
               }
-            } else {
-              // Lock off Studio TTS for this session if server says unavailable so voice stays 100% consistent & instant
-              studioTtsAvailable = false;
             }
-          } catch (err) {
+          } catch (_) {
             clearTimeout(timer);
             if (myToken !== speechToken) return;
-            if (err && err.name !== 'AbortError') studioTtsAvailable = false;
           }
+          // On live site, stay silent rather than jarring back to the robotic browser voice
+          setCoreState('IDLE');
+          return;
         }
 
         if (myToken === speechToken) {
-          speakWithBrowser(clean, myToken);
+          speakWithBrowser(shortClean, myToken);
         }
       }
 
@@ -1843,7 +1848,13 @@
           });
         }
 
-        // Telemetry Oscilloscope
+        // Telemetry Oscilloscope (throttled to ~20fps for zero tablet lag)
+        if (!animateLoop._frame) animateLoop._frame = 0;
+        animateLoop._frame++;
+        if (animateLoop._frame % 3 !== 0) {
+          requestAnimationFrame(animateLoop);
+          return;
+        }
         const tw = teleCanvas.clientWidth;
         const th = teleCanvas.clientHeight;
         teleCtx.clearRect(0, 0, tw, th);
