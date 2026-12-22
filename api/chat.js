@@ -12,7 +12,7 @@ module.exports = async function handler(req, res) {
   const prompt = isTest ? 'Say "Norman online" in 3 words.' : String(body.prompt || '').trim().slice(0, 2000);
   const systemInstruction =
     typeof body.systemInstruction === 'string' && body.systemInstruction.trim()
-      ? body.systemInstruction.trim().slice(0, 1500)
+      ? body.systemInstruction.trim().slice(0, 2600)
       : 'You are Norman, a cool, smart, friendly AI assistant.';
 
   if (!prompt && !body.image) {
