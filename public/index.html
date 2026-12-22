@@ -394,7 +394,7 @@
               <span class="flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Run Diagnostics</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
-            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Calculate sqrt(144) * 18.5 + 15% of 420">
+            <button type="button" class="quick-cmd hud-chip text-left rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2" data-cmd="Solve 3x² - 12x + 9 = 0 step by step">
               <span class="flex items-center gap-2"><i data-lucide="calculator" class="w-3.5 h-3.5 hud-text-primary shrink-0"></i> Smart Math Solver</span>
               <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-60"></i>
             </button>
@@ -986,6 +986,7 @@
         const clean = text
           .replace(/```[\s\S]*?```/g, 'I displayed the code snippet on your screen.')
           .replace(/https?:\/\/\S+/g, '')
+          .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '')
           .replace(/[*_`#•]/g, '')
           .replace(/\s+/g, ' ')
           .trim();
@@ -1166,6 +1167,8 @@
               return `<pre class="code-block"><code>${escapeHtml(inner.trim())}</code></pre>`;
             }
             return escapeHtml(part)
+              .replace(/^###\s+(.+)$/gm, '<div class="font-orbitron text-[11px] tracking-wider hud-text-primary mt-2 mb-1">$1</div>')
+              .replace(/^##\s+(.+)$/gm, '<div class="font-orbitron text-xs tracking-wider hud-text-primary mt-2.5 mb-1">$1</div>')
               .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
               .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-black/55 text-amber-300 font-mono-hud text-[11px]">$1</code>')
               .replace(/\n/g, '<br />');
@@ -1900,7 +1903,8 @@
         if (state.protocol === 'combat') {
           return (
             `You are Norman, operating in COMBAT MODE. Act serious, focused, tactical, direct, and mission-oriented. ` +
-            `No jokes, no small talk, no emojis, and no sci-fi movie roleplay like Stark Tower. Keep answers sharp, concise, and decisive. ` +
+            `No jokes, no small talk, no emojis, and no sci-fi movie roleplay like Stark Tower. ` +
+            `When given a math problem, solve it step-by-step with clean precision (Step 1, Step 2..., Final Answer). When asked for a definition or explanation, give a thorough, structured, crystal-clear technical breakdown. ` +
             `User memory: ${memSummary || 'none'}. Active tasks: ${taskSummary || 'none'}.`
           );
         }
@@ -1912,10 +1916,14 @@
           );
         }
 
-        // Normal Mode: cool, smart, friendly, everyday AI
+        // Normal Mode: cool, smart, friendly, step-by-step math, detailed definitions & natural emojis
         return (
-          `You are Norman, a cool, smart, friendly, and natural AI assistant. Talk like a sharp, helpful friend—normal, relaxed, clear, and genuinely intelligent. ` +
-          `Never roleplay as J.A.R.V.I.S. or mention Stark Tower or Mark IX. Keep replies concise and helpful unless asked for detail. ` +
+          `You are Norman, a cool, smart, friendly, and super helpful AI assistant. Talk naturally like a sharp friend and use fitting, expressive emojis naturally (such as ✨, 🧠, 📐, 💡, 🔥, 🚀, ✅) without overdoing them. ` +
+          `Never roleplay as J.A.R.V.I.S. or mention Stark Tower or Mark IX. ` +
+          `IMPORTANT RULES: ` +
+          `1) MATH PROBLEMS: Whenever the user asks any math, algebra, calculus, geometry, physics, or word problem, ALWAYS solve it step-by-step ("in process"): clearly label Step 1, Step 2, Step 3..., show formulas, substitutions, and intermediate calculations, and highlight the Final Answer clearly at the end. Use clean plain-text math notation (like x², √, ÷, ×, π) rather than raw LaTeX backslashes. ` +
+          `2) DEFINITIONS & EXPLANATIONS: Whenever the user asks "what is...", "define...", or "explain...", give a thorough, detailed, easy-to-follow explanation with: a clear Definition, How It Works (key points), a relatable Real-World Example, and a quick Key Takeaway. ` +
+          `3) For casual chat, stay relaxed, friendly, and concise. ` +
           `User memory: ${memSummary || 'none'}. Active tasks: ${taskSummary || 'none'}.`
         );
       }
@@ -2190,7 +2198,7 @@
         }
         if (/\b(normal|standard|default|chill|friendly)\s*(mode|protocol)?\b/i.test(lower) && /switch|activate|engage|enable|back to|normal mode|standard mode/i.test(lower)) {
           setProtocol('standard');
-          return `Back to **Normal Mode**. Good to be relaxed again—what's up?`;
+          return `Back to **Normal Mode** ✨ Good to be relaxed again—what's up? 😄`;
         }
 
         // 2. Voice controls
@@ -2326,12 +2334,19 @@
         const conv = tryUnitConversion(text);
         if (conv) return conv;
 
-        if (/[\d+\-*/^()%]/.test(text) && !/[a-z]{5,}/i.test(text.replace(/calculate|compute|solve|sqrt|sin|cos|tan|log|what|equals/gi, ''))) {
-          const mathAns = safeEvaluateMath(text);
-          if (mathAns !== null) return isCombat ? `Result: **${mathAns}**.` : `That comes out to **${mathAns}**.`;
-        } else if (/^(calculate|compute|solve)\b/i.test(lower)) {
-          const mathAns = safeEvaluateMath(text);
-          if (mathAns !== null) return isCombat ? `Result: **${mathAns}**.` : `That comes out to **${mathAns}**.`;
+        // Only use local quick-math when offline/preview; when live Gemini is active, let Gemini solve math in full step-by-step process!
+        const hasLiveAI = Boolean(state.apiKey || canUseServerProxy());
+        if (!hasLiveAI) {
+          const isPureMath = /[\d+\-*/^()%]/.test(text) && !/[a-z]{5,}/i.test(text.replace(/calculate|compute|solve|sqrt|sin|cos|tan|log|what|equals|of/gi, ''));
+          if (isPureMath || /^(calculate|compute|solve)\b/i.test(lower)) {
+            const mathAns = safeEvaluateMath(text);
+            if (mathAns !== null) {
+              const cleanedExpr = text.replace(/^(what is|calculate|compute|solve)\s+/i, '').replace(/\?$/, '').trim();
+              return isCombat
+                ? `### Step-by-Step Calculation\n**Step 1 — Expression:** \`${cleanedExpr}\`\n**Step 2 — Evaluate:** Apply standard order of operations (PEMDAS).\n**Final Answer:** **${mathAns}**`
+                : `📐 **Step-by-Step Solution**\n**Step 1 — Expression:** \`${cleanedExpr}\`\n**Step 2 — Evaluate:** Applying order of operations (parentheses, powers/roots, multiplication/division, then addition/subtraction).\n✅ **Final Answer:** **${mathAns}**`;
+            }
+          }
         }
 
         // 11. Commands help
@@ -2348,7 +2363,7 @@
           const name = state.memory.name ? `, ${state.memory.name}` : '';
           return isCombat
             ? `Status green${name}. Combat mode active—state your objective.`
-            : `Hey${name}! Doing great—Norman is online and ready. What are we working on today?`;
+            : `Hey${name}! 👋 Doing awesome—Norman is online and ready to roll 🚀 What are we tackling today?`;
         }
         if (/who are you|what is your name|your name/i.test(lower)) {
           return isCombat
@@ -2965,7 +2980,7 @@
 
         appendMessage(
           'norman',
-          `Hey! I'm **Norman**. Drag my 3D orb above to spin it, or pinch / tap **+** to zoom inside and inspect live data nodes. Switch to **Combat Mode** anytime for serious tactical mode with custom audio.`
+          `Hey! 👋 I'm **Norman** ✨ Drag my 3D orb above to spin it, or tap **Data Core** / pinch to zoom inside. Ask me to solve complex math step-by-step 📐, explain any concept in detail 🧠, analyze photos 📸, or generate images 🎨 — and switch to **Combat Mode** anytime for serious tactical mode!`
         );
 
         requestAnimationFrame(animateLoop);
